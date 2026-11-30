@@ -300,6 +300,43 @@ if (typeof FO_AVIS_TYPER !== "undefined") Object.assign(FO_AVIS_TYPER, {
 
 /* ======================= vyn ======================= */
 const FO_TP_ZOOM = { dag: { dw: 34, namn: "Dag" }, vecka: { dw: 20, namn: "Vecka" }, manad: { dw: 7, namn: "Månad" } };
+/* ---------- visning av tidplanen (Marcus 7b, steg A) ----------
+   Allt här är personlig visning och sparas bara i webbläsaren (wimo_forma_tpvy).
+   Ingenting ändrar tidplanens datum, varaktighet, arbetskalender eller revisioner. */
+const FO_TPV_LS = "wimo_forma_tpvy";
+const FO_TPV_SKALOR = {
+    dag: { namn: "Dag", dw: 30, rub: { manad: 1, vecka: 1, datum: 1, veckodag: 1 } },
+    vecka: { namn: "Vecka", dw: 9, rub: { ar: 1, manad: 1, vecka: 1 } },
+    manad: { namn: "Månad", dw: 3.2, rub: { ar: 1, manad: 1 } },
+    ar: { namn: "År", dw: 1.1, rub: { ar: 1, kvartal: 1, manad: 1 } }
+};
+const FO_TPV_NIVAER = [["ar", "År"], ["kvartal", "Kvartal"], ["manad", "Månad"], ["vecka", "Vecka"], ["datum", "Datum"], ["veckodag", "Veckodag"]];
+const FO_TPV_TATHET = { kompakt: { namn: "Kompakt", rh: 28, sh: 16 }, normal: { namn: "Normal", rh: 34, sh: 20 }, luftig: { namn: "Luftig", rh: 42, sh: 24 } };
+const FO_TPV_STD = { tabell: "full", skala: "", rub: {}, dw: {}, period: "alla", fran: "", till: "", helger: "dolj", roda: true, fria: true, rutnat: "diskret", idag: true, tathet: "kompakt" };
+const FO_TPV_MAN = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+const FO_TPV_VD = ["sön", "mån", "tis", "ons", "tor", "fre", "lör"];
+let foTpMeny = "";   // vilken utfällbar meny som är öppen (behålls vid omritning)
+function foTpv() {
+    const l = foLasLs(FO_TPV_LS, {}), v = Object.assign({}, FO_TPV_STD, l && typeof l === "object" ? l : {});
+    if (!FO_TPV_SKALOR[v.skala]) v.skala = FO_TPV_SKALOR[foTpZoom] ? foTpZoom : "vecka";
+    if (!FO_TPV_TATHET[v.tathet]) v.tathet = "kompakt";
+    if (!["dolj", "tona", "visa"].includes(v.helger)) v.helger = "dolj";
+    if (!["av", "diskret", "tydligt"].includes(v.rutnat)) v.rutnat = "diskret";
+    return v;
+}
+function foTpvSpara(nyc) { const v = Object.assign(foTpv(), nyc); foSkrivLs(FO_TPV_LS, v); foTpZoom = v.skala; return v; }
+function foTpvRub(v) { const r = Object.assign({}, FO_TPV_SKALOR[v.skala].rub, (v.rub || {})[v.skala] || {}); Object.keys(r).forEach(k => { if (!r[k]) delete r[k]; }); return r; }
+function foTpvDw(v) { return Math.max(0.5, Math.min(60, +((v.dw || {})[v.skala]) || FO_TPV_SKALOR[v.skala].dw)); }
+function foTpvMandag(iso) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+// Röda dagar visas bara (de ändrar inte arbetskalendern). Kräver kalender.js från Plan.
+function foTpvRod(iso) { try { return typeof svenskaHelgdagar === "function" ? svenskaHelgdagar(+iso.slice(0, 4)).get(iso) || "" : ""; } catch (e) { return ""; } }
+// Antal arbetsdagar från a till b (b räknas, a inte). Negativt om b ligger före a.
+function foTpArbMellan(tp, a, b) {
+    if (a === b) return 0;
+    const steg = b > a ? 1 : -1; let n = 0, d = a;
+    for (let s = 0; d !== b && s < 4000; s++) { d = foTpPlus(d, steg); if (foTpArb(tp, d)) n += steg; }
+    return n;
+}
 const FO_TP_FARGER = ["", "bla", "orange", "lila", "rod", "brun"];
 let foTpVal = "", foTpZoom = "vecka", foTpIhop = new Set(), foTpMark = "", foTpFilter = { disc: "", min: false, rev: "" }, foTpBankOppen = false;
 const foTpAngra = {}, foTpGorOm = {};
@@ -359,22 +396,38 @@ function foVyTidplaner(yta) {
         if (x.grupp && foTpIhop.has(x.r.id)) for (let j = i + 1; j < struktur.length && (struktur[j].r.niva || 0) > (x.r.niva || 0); j++) dold.add(j);
     });
     const vis = struktur.filter((x, i) => !dold.has(i) && synlig(x));
-    // axel: arbetsdagar från veckan före första aktiviteten till efter sista
+    // axel: personliga visningsinställningar (tidsskala, period, helger, zoom)
+    const v = foTpv(), rub = foTpvRub(v), visaHelg = v.helger !== "dolj";
+    foTpZoom = v.skala;
     const dat = struktur.flatMap(x => [x.start, x.slut]).filter(Boolean).sort();
-    let ax0 = dat[0] || idag; if (idag < ax0) ax0 = idag;
-    let ax1 = dat[dat.length - 1] || foTpPlus(idag, 90); if (ax1 < idag) ax1 = idag;
-    const mand = (iso) => { const d = new Date(iso + "T12:00:00"); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d.toISOString().slice(0, 10); };
-    ax0 = foTpPlus(mand(ax0), -7); ax1 = foTpPlus(mand(ax1), 7 * (foTpZoom === "manad" ? 8 : 4) + 4);
+    let ax0, ax1;
+    if (/^v\d+$/.test(v.period)) { ax0 = foTpvMandag(idag); ax1 = foTpPlus(ax0, 7 * +v.period.slice(1) - 1); }
+    else if (v.period === "egen" && v.fran && v.till && v.fran <= v.till) { ax0 = v.fran; ax1 = v.till; }
+    else {
+        ax0 = dat[0] || idag; if (idag < ax0) ax0 = idag;
+        ax1 = dat[dat.length - 1] || foTpPlus(idag, 90); if (ax1 < idag) ax1 = idag;
+        const marg = { dag: 7, vecka: 14, manad: 28, ar: 60 }[v.skala];
+        ax0 = foTpvMandag(foTpPlus(ax0, -marg)); ax1 = foTpPlus(foTpvMandag(foTpPlus(ax1, marg)), 6);
+        if (v.skala === "ar") { ax0 = ax0.slice(0, 8) + "01"; }
+    }
     const dagar = [], index = {};
-    for (let d = ax0, s = 0; d <= ax1 && s < 3000; d = foTpPlus(d, 1), s++) { const w = new Date(d + "T12:00:00").getDay(); if (w !== 0 && w !== 6) { index[d] = dagar.length; dagar.push(d); } }
-    const dw = FO_TP_ZOOM[foTpZoom].dw, bredd = dagar.length * dw;
+    for (let d = ax0, s = 0; d <= ax1 && s < 4000; d = foTpPlus(d, 1), s++) { const w = new Date(d + "T12:00:00").getDay(); if (visaHelg || (w !== 0 && w !== 6)) { index[d] = dagar.length; dagar.push(d); } }
+    const dw = foTpvDw(v);
+    // hela tidplanen: fyll åtminstone den synliga bredden, så att det inte blir en tom yta till höger
+    if (v.period === "alla") {
+        const minB = Math.max(600, (window.innerWidth || 1400) - 260) * 0.62;
+        for (let d = foTpPlus(dagar[dagar.length - 1], 1), s = 0; dagar.length * dw < minB && s < 4000; d = foTpPlus(d, 1), s++) { const w = new Date(d + "T12:00:00").getDay(); if (visaHelg || (w !== 0 && w !== 6)) { index[d] = dagar.length; dagar.push(d); } }
+        ax1 = dagar[dagar.length - 1];
+    }
+    const bredd = Math.round(dagar.length * dw);
     const kol = (iso, slut) => { let d = iso; for (let s = 0; index[d] === undefined && s < 7; s++) d = foTpPlus(d, slut ? -1 : 1); return index[d] === undefined ? (iso < ax0 ? 0 : dagar.length - 1) : index[d]; };
+    const utanfor = (a, b) => (b || a) < dagar[0] || a > dagar[dagar.length - 1];
     // kolumner
     const kolumner = [
         { id: "nr", namn: "#", b: "52px" }, { id: "namn", namn: "Aktivitet", b: "minmax(180px, 1fr)" }, { id: "ansv", namn: "Ansvarig", b: "92px" },
         { id: "start", namn: "Start", b: "92px" }, { id: "slut", namn: "Slut", b: "92px" }, { id: "dgr", namn: "Dgr", b: "50px" }
     ].concat(uppfLage ? [{ id: "status", namn: "Status", b: "168px" }] : [{ id: "fore", namn: "Efter", b: "64px" }])
-        .filter(k => !foTpDoldaKol().includes(k.id));
+        .filter(k => v.tabell === "namn" ? k.id === "nr" || k.id === "namn" : !foTpDoldaKol().includes(k.id));
     const kolMall = kolumner.map(k => k.b).join(" ");
     const nrAv = {}; struktur.forEach((x, i) => { nrAv[x.r.id] = i + 1; });
     const cell = (x, k) => {
@@ -397,37 +450,74 @@ function foVyTidplaner(yta) {
         return '<div class="tp-c"></div>';
     };
     const iFokus = (x) => foTpMark === x.r.id;
+    // Minst tio rader att skriva i. De tomma är bara platshållare och sparas inte förrän man skriver något.
+    const antalNya = redig ? Math.max(1, 10 - vis.length) : 0;
     const radHtml = vis.map(x => '<div class="tp-rad' + (x.r.farg ? " tpc-" + x.r.farg : "") + (x.r.niva ? " tp-under" : "") + (x.grupp ? " tp-grupp" : "") + (iFokus(x) ? " markerad" : "") +
         '" data-tprad="' + x.r.id + '" style="--niva:' + (x.r.niva || 0) + '">' + kolumner.map(k => cell(x, k)).join("") + '</div>').join("") +
-        (redig ? '<div class="tp-rad tp-nyrad" data-tprad="ny"><div class="tp-c tp-nr">' + (struktur.length + 1) + '</div><div class="tp-c tp-e" tabindex="-1" data-tpfalt="namn"><span class="tp-tom">Ny aktivitet</span></div>' +
-            kolumner.slice(2).map(() => '<div class="tp-c"></div>').join("") + '</div>' : "");
-    // kalender: huvud
+        (redig ? Array.from({ length: antalNya }, (_, k) => '<div class="tp-rad tp-nyrad' + (k ? " tp-platshallare" : "") + '" data-tprad="ny"><div class="tp-c tp-nr">' + (struktur.length + 1 + k) + '</div><div class="tp-c tp-e" tabindex="-1" data-tpfalt="namn"><span class="tp-tom">' + (k ? "" : "Ny aktivitet") + '</span></div>' +
+            kolumner.slice(2).map(() => '<div class="tp-c"></div>').join("") + '</div>').join("") : "");
+    // kalender: rubriker i valda nivåer (år, kvartal, månad, vecka, datum, veckodag)
+    const nivaer = FO_TPV_NIVAER.map(n => n[0]).filter(n => rub[n]);
+    if (!nivaer.length) nivaer.push(v.skala === "dag" ? "datum" : v.skala === "vecka" ? "vecka" : "manad");
+    const segment = (nyckel) => { const ut = []; dagar.forEach((d, i) => { const k = nyckel(d); if (!ut.length || ut[ut.length - 1].k !== k) ut.push({ k, i0: i, i1: i, d }); else ut[ut.length - 1].i1 = i; }); return ut; };
+    const veckoNyckel = d => foTpvMandag(d);
+    const etikett = {
+        ar: (x, w) => w >= 30 ? x.d.slice(0, 4) : "",
+        kvartal: (x, w) => { const q = Math.floor((+x.d.slice(5, 7) - 1) / 3) + 1; return w >= 46 ? "Kv " + q + (rub.ar ? "" : " " + x.d.slice(0, 4)) : w >= 18 ? "K" + q : ""; },
+        manad: (x, w) => { const m = FO_TPV_MAN[+x.d.slice(5, 7) - 1]; return w >= 92 && !rub.ar ? m + " " + x.d.slice(0, 4) : w >= 70 ? m : w >= 46 && !rub.ar ? m.slice(0, 3) + " " + x.d.slice(2, 4) : w >= 28 ? m.slice(0, 3) : w >= 10 ? m[0].toUpperCase() : ""; },
+        vecka: (x, w) => w >= 34 ? "v " + foVecka(x.d) : w >= 16 ? String(foVecka(x.d)) : "",
+        datum: (x, w) => w >= 13 ? String(+x.d.slice(8)) : "",
+        veckodag: (x, w) => { const n = FO_TPV_VD[new Date(x.d + "T12:00:00").getDay()]; return w >= 24 ? n : w >= 11 ? n[0].toUpperCase() : ""; }
+    };
+    const nyckelAv = { ar: d => d.slice(0, 4), kvartal: d => d.slice(0, 4) + "K" + Math.floor((+d.slice(5, 7) - 1) / 3), manad: d => d.slice(0, 7), vecka: veckoNyckel, datum: d => d, veckodag: d => d };
+    const RH = 20;
     let huvud = "";
-    if (foTpZoom === "manad") {
-        let m = "";
-        dagar.forEach((d, i) => { if (d.slice(0, 7) !== m) { m = d.slice(0, 7); const slutI = dagar.findIndex((x, j) => j > i && x.slice(0, 7) !== m); huvud += '<span class="tp-kh-m" style="left:' + i * dw + 'px;width:' + ((slutI < 0 ? dagar.length : slutI) - i) * dw + 'px">' + ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"][+m.slice(5) - 1] + " " + m.slice(0, 4) + '</span>'; } });
-        dagar.forEach((d, i) => { if (new Date(d + "T12:00:00").getDay() === 1 || i === 0) huvud += '<span class="tp-kh-v liten" style="left:' + i * dw + 'px;width:' + 5 * dw + 'px">' + foVecka(d) + '</span>'; });
-    } else {
-        dagar.forEach((d, i) => { if (new Date(d + "T12:00:00").getDay() === 1 || i === 0) huvud += '<span class="tp-kh-v" style="left:' + i * dw + 'px;width:' + 5 * dw + 'px">v ' + foVecka(d) + (foTpZoom === "vecka" ? '<small>' + foDatumKort(d) + '</small>' : "") + '</span>'; });
-        if (foTpZoom === "dag") dagar.forEach((d, i) => { huvud += '<span class="tp-kh-d' + (d === idag ? " idag" : "") + '" style="left:' + i * dw + 'px;width:' + dw + 'px">' + (+d.slice(8)) + '</span>'; });
+    nivaer.forEach((n, ni) => {
+        huvud += '<div class="fo-tpv-hrad n-' + n + '" style="top:' + ni * RH + 'px">' + segment(nyckelAv[n]).map(x => {
+            const w = (x.i1 - x.i0 + 1) * dw, wd = new Date(x.d + "T12:00:00").getDay(), dagniva = n === "datum" || n === "veckodag";
+            const kl = dagniva ? (x.d === idag ? " idag" : "") + (wd === 0 || wd === 6 ? " helg" : "") + (foTpvRod(x.d) ? " rod" : "") : "";
+            const t = etikett[n](x, w);
+            return '<span class="fo-tpv-h' + kl + '" style="left:' + Math.round(x.i0 * dw) + 'px;width:' + Math.round(w) + 'px"' + (dagniva && foTpvRod(x.d) ? ' title="' + esc(foTpvRod(x.d)) + '"' : "") + '>' + (t ? '<b>' + t + '</b>' : "") + '</span>';
+        }).join("") + '</div>';
+    });
+    const huvudHojd = Math.max(28, nivaer.length * RH + 2);
+    // bakgrund: helger, röda dagar och arbetsfria dagar som ytor; linjer för vecka, månad och år
+    let bak = "";
+    const ytaBak = (i0, i1, kl, titel) => '<i class="fo-tpv-yta ' + kl + '" style="left:' + Math.round(i0 * dw) + 'px;width:' + Math.max(1, Math.round((i1 - i0 + 1) * dw)) + 'px"' + (titel ? ' title="' + esc(titel) + '"' : "") + '></i>';
+    const omraden = (test) => { const ut = []; dagar.forEach((d, i) => { if (test(d)) { if (ut.length && ut[ut.length - 1][1] === i - 1) ut[ut.length - 1][1] = i; else ut.push([i, i]); } }); return ut; };
+    if (v.helger === "tona" || v.helger === "visa") omraden(d => { const w = new Date(d + "T12:00:00").getDay(); return w === 0 || w === 6; }).forEach(([a, b]) => { bak += ytaBak(a, b, "helg" + (v.helger === "visa" ? " tydlig" : "")); });
+    if (v.roda) omraden(d => !!foTpvRod(d)).forEach(([a, b]) => { bak += ytaBak(a, b, "rod", foTpvRod(dagar[a])); });
+    if (v.fria) omraden(d => (tp.fria || []).includes(d)).forEach(([a, b]) => { bak += ytaBak(a, b, "fri", "Arbetsfri dag i tidplanen"); });
+    if (v.rutnat !== "av") {
+        let fore = "";
+        dagar.forEach((d, i) => {
+            if (!i) { fore = d; return; }
+            const ar = d.slice(0, 4) !== fore.slice(0, 4), man = d.slice(0, 7) !== fore.slice(0, 7), vk = foTpvMandag(d) !== foTpvMandag(fore);
+            const kl = ar ? "ar" : man ? "man" : vk && dw * 5 >= 14 ? "vk" : "";
+            if (kl) bak += '<i class="fo-tpv-linje ' + kl + '" style="left:' + Math.round(i * dw) + 'px"></i>';
+            fore = d;
+        });
     }
     const bas = tp.revPagar && tp.gallande ? new Map(foTpStruktur(tp.gallande.rader).map(x => [x.r.id, x])) : null;
     const stapel = (x) => {
         if (!x.start) return "";
         const r = x.r, u = (tp.uppf || {})[r.id] || {};
+        const titel = esc(r.namn) + "\n" + (r.typ === "mil" ? "Milstolpe " + foDatumKort(x.start) : foDatumKort(x.start) + " – " + foDatumKort(x.slut) + " · " + foTpDagar(tp, x.start, x.slut) + " arbetsdagar") + (r.ansv ? "\n" + foTpAnsvText(p, r.ansv) : "");
         let html = "";
         if (bas && bas.has(r.id)) { const b = bas.get(r.id); if (b.start && (b.start !== x.start || b.slut !== x.slut)) { const i0 = kol(b.start), i1 = r.typ === "mil" ? i0 : kol(b.slut, true); html += '<div class="tp-stapel tp-ghost fo-tp-bas" style="left:' + i0 * dw + 'px;width:' + Math.max(dw, (i1 - i0 + 1) * dw) + 'px" title="Fastställd: ' + b.start + "–" + (b.slut || b.start) + '"></div>'; } }
-        if (r.typ === "mil") { const i0 = kol(x.start); return html + '<div class="fo-tp-milstolpe" style="left:' + (i0 * dw + dw / 2) + 'px" data-tpstapel="' + r.id + '" title="' + esc(r.namn) + " " + x.start + '"></div>'; }
+        if (utanfor(x.start, r.typ === "mil" ? x.start : x.slut)) return html;
+        if (r.typ === "mil") { const i0 = kol(x.start); return html + '<div class="fo-tp-milstolpe" style="left:' + (i0 * dw + dw / 2) + 'px" data-tpstapel="' + r.id + '" title="' + titel + '"></div>'; }
         const i0 = kol(x.start), i1 = kol(x.slut, true);
         const st = uppfLage ? foTpStatus(tp, r, idag) : "";
         html += '<div class="tp-stapel' + (x.grupp ? " fo-tp-gstapel" : "") + (st === "sen" || st === "passerad" ? " fo-tp-varn" : "") + '" style="left:' + i0 * dw + 'px;width:' + Math.max(dw, (i1 - i0 + 1) * dw) + 'px"' +
-            (redig && !x.grupp ? ' data-tpstapel="' + r.id + '" tabindex="0"' : "") + ' title="' + esc(r.namn) + ": " + x.start + " – " + x.slut + '">' + (dw * (i1 - i0 + 1) > 30 && !x.grupp ? '<span class="tp-dgr">' + foTpDagar(tp, x.start, x.slut) + '</span>' : "") +
+            (redig && !x.grupp ? ' data-tpstapel="' + r.id + '" tabindex="0"' : "") + ' title="' + titel + '">' + (dw * (i1 - i0 + 1) > 30 && !x.grupp ? '<span class="tp-dgr">' + foTpDagar(tp, x.start, x.slut) + '</span>' : "") +
             (redig && !x.grupp ? '<span class="tp-hand v" data-tphand="v"></span><span class="tp-hand h" data-tphand="h"></span>' : "") + '</div>';
         if (uppfLage && u.prognos && x.slut && u.prognos !== x.slut) html += '<div class="fo-tp-prog" style="left:' + (kol(u.prognos, true) * dw + dw / 2) + 'px" title="Prognos ' + u.prognos + '"></div>';
         return html;
     };
-    const kalRader = vis.map(x => '<div class="tp-kalrad' + (x.r.farg ? " tpc-" + x.r.farg : "") + '" data-tpkal="' + x.r.id + '">' + stapel(x) + '</div>').join("") + (redig ? '<div class="tp-kalrad" data-tpspar="ny"></div>' : "");
+    const kalRader = vis.map(x => '<div class="tp-kalrad' + (x.r.farg ? " tpc-" + x.r.farg : "") + '" data-tpkal="' + x.r.id + '">' + stapel(x) + '</div>').join("") + Array.from({ length: antalNya }, () => '<div class="tp-kalrad" data-tpspar="ny"></div>').join("");
     const idagX = index[idag] !== undefined ? index[idag] * dw + dw / 2 : (kol(idag)) * dw;
+    const visaIdag = v.idag && idag >= dagar[0] && idag <= dagar[dagar.length - 1];
     // topp, val av tidplan och läge
     const lagetext = tp.lage === "utkast" ? '<span class="fo-chip">Utkast</span>' : tp.revPagar ? '<span class="fo-chip fo-tp-revchip">Revidering pågår</span>' :
         '<span class="fo-chip fo-tp-faststalld">Fastställd rev ' + esc(tp.gallande.rev) + '</span>';
@@ -443,15 +533,19 @@ function foVyTidplaner(yta) {
     if (visaRev) html += '<p class="notis fo-tp-notis">Du tittar på revision ' + esc(visaRev.rev) + ' från ' + foDatumKort(visaRev.tid) + ' (' + esc(visaRev.anledning) + '). <button type="button" class="p4d-lank" id="foTpRevTill">Visa gällande</button></p>';
     // verktygsrad
     html += '<div class="fo-tp-verktyg">' +
-        '<div class="tp-nav" role="group" aria-label="Zoom">' + Object.keys(FO_TP_ZOOM).map(z => '<button type="button" data-tpzoom="' + z + '" aria-pressed="' + (foTpZoom === z) + '" class="' + (foTpZoom === z ? "vald" : "") + '">' + FO_TP_ZOOM[z].namn + '</button>').join("") + '</div>' +
-        '<div class="tp-nav"><button type="button" id="foTpIdag">Idag</button></div>' +
+        '<div class="tp-nav" role="group" aria-label="Tidsskala">' + Object.keys(FO_TPV_SKALOR).map(z => '<button type="button" data-tpskala="' + z + '" aria-pressed="' + (v.skala === z) + '" class="' + (v.skala === z ? "vald" : "") + '">' + FO_TPV_SKALOR[z].namn + '</button>').join("") + '</div>' +
+        '<div class="tp-nav" role="group" aria-label="Zoom"><button type="button" data-tpzoomsteg="-1" title="Zooma ut" aria-label="Zooma ut">−</button><button type="button" data-tpzoomsteg="1" title="Zooma in" aria-label="Zooma in">+</button>' +
+            '<button type="button" id="foTpAnpassa" title="Anpassa perioden till skärmens bredd">Anpassa</button><button type="button" id="foTpIdag">Idag</button></div>' +
+        foTpPeriodMeny(v, vis) + foTpVisningMeny(v, rub) +
         (redig ? '<span class="tp-markdel"></span><div class="tp-nav"><button type="button" id="foTpBank" aria-pressed="' + foTpBankOppen + '" class="' + (foTpBankOppen ? "vald" : "") + '">Aktivitetsbank</button>' +
             '<button type="button" data-tpverk="mil" title="Ny milstolpe under markerad rad">+ Milstolpe</button></div>' +
             '<div class="tp-nav" role="group" aria-label="Markerad rad"><button type="button" data-tpverk="ut" title="Dra ut (Alt+←)" aria-label="Dra ut">⇤</button><button type="button" data-tpverk="in" title="Dra in under raden ovanför (Alt+→)" aria-label="Dra in">⇥</button>' +
             '<button type="button" data-tpverk="upp" title="Flytta upp (Alt+↑)" aria-label="Flytta upp">↑</button><button type="button" data-tpverk="ned" title="Flytta ned (Alt+↓)" aria-label="Flytta ned">↓</button>' +
             '<button type="button" data-tpverk="mer" title="Ansvar, färg och leverans">Detaljer</button><button type="button" data-tpverk="bort" title="Ta bort markerad rad (Delete)">Ta bort</button></div>' +
             '<div class="tp-nav" role="group" aria-label="Ångra"><button type="button" id="foTpAngra" title="Ångra (Ctrl+Z)" aria-label="Ångra">' + FO_TP_ANGRA_IK + '</button><button type="button" id="foTpGorOm" title="Gör om (Ctrl+Y)" aria-label="Gör om">' + FO_TP_GOROM_IK + '</button></div>' : "") +
-        '<span class="fo-tp-hoger">' + foTpKolValHtml(uppfLage) + '<label class="fo-litefalt"><span class="sr">Disciplin</span><select class="f" id="foTpDisc"><option value="">Alla discipliner</option>' +
+        '<span class="fo-tp-hoger"><div class="tp-nav" role="group" aria-label="Tabell"><button type="button" data-tptabell="full" aria-pressed="' + (v.tabell !== "namn") + '" class="' + (v.tabell !== "namn" ? "vald" : "") + '" title="Visa alla kolumner">Hela tabellen</button>' +
+            '<button type="button" data-tptabell="namn" aria-pressed="' + (v.tabell === "namn") + '" class="' + (v.tabell === "namn" ? "vald" : "") + '" title="Visa bara aktiviteten – tidplanen får resten av bredden">Bara aktivitet</button></div>' +
+        (v.tabell === "namn" ? "" : foTpKolValHtml(uppfLage)) + '<label class="fo-litefalt"><span class="sr">Disciplin</span><select class="f" id="foTpDisc"><option value="">Alla discipliner</option>' +
         p.discipliner.filter(d => d.aktiv).map(d => '<option value="' + d.id + '"' + (foTpFilter.disc === d.id ? " selected" : "") + '>' + esc(d.kod + " " + d.namn) + '</option>').join("") + '</select></label>' +
         '<label class="fo-kryss"><input type="checkbox" id="foTpMin"' + (foTpFilter.min ? " checked" : "") + '> Mina leveranser</label>' +
         (tp.revisioner.length ? '<select class="f" id="foTpRevVal" aria-label="Revision"><option value="">Gällande</option>' + tp.revisioner.slice().reverse().map(r => '<option value="' + r.rev + '"' + (foTpFilter.rev === r.rev ? " selected" : "") + '>Rev ' + esc(r.rev) + ' · ' + foDatumKort(r.tid) + '</option>').join("") + '</select>' : "") + '</span></div>';
@@ -460,11 +554,17 @@ function foVyTidplaner(yta) {
     if (konflikter.length) html += '<div class="notis fo-tp-kons"><b>' + konflikter.length + (konflikter.length === 1 ? " aktivitet börjar" : " aktiviteter börjar") + ' innan det de beror på är klart.</b> ' +
         konflikter.slice(0, 4).map(k => esc(k.rad.namn) + " (efter " + esc(k.fore.namn) + ")").join(", ") + (konflikter.length > 4 ? " …" : "") +
         ' <button type="button" class="mknapp" id="foTpFlytta">Flytta dem till efter föregående</button></div>';
-    html += '<div class="fo-tp-yta' + (foTpBankOppen && redig ? " med-bank" : "") + '"><div class="tp-yta z-' + foTpZoom + (redig ? "" : " tp-las") + '" style="--tp-kol:' + kolMall + ';--tp-tab:62%">' +
-        '<div class="tp-tabell"><div class="tp-rad tp-huvud">' + kolumner.map(k => '<div class="tp-c">' + k.namn + '</div>').join("") + '</div>' + radHtml + '</div>' +
-        '<div class="tp-kalender" id="foTpKal"><div class="tp-kalinre" style="width:' + bredd + 'px;--dw:' + dw + 'px;--dpv:5"><div class="tp-kalhuvud z-' + foTpZoom + '">' + huvud + '</div>' +
-        kalRader + '<div class="tp-idag" style="left:' + idagX + 'px"></div></div></div></div>' +
-        (foTpBankOppen && redig ? foTpBankPanel(p) : "") + '</div>';
+    const tat = FO_TPV_TATHET[v.tathet];
+    // tabellens bredd: alla synliga kolumner får plats (namnet minst 200 px), men tidplanen behåller minst 30 % av ytan
+    const fastaKol = kolumner.reduce((n, k) => n + (parseInt(k.b, 10) && /px$/.test(k.b) ? parseInt(k.b, 10) : 0), 0);
+    const tabBredd = kolumner.length <= 2 ? "min(360px, 32%)" : "min(70%, max(40%, " + (fastaKol + 200 + 2) + "px))";
+    html += '<div class="fo-tp-yta"><div class="tp-yta fo-tpv z-' + v.skala + ' rut-' + v.rutnat + (dw >= 10 ? " daglinjer" : "") + (redig ? "" : " tp-las") + '" style="--tp-kol:' + kolMall + ';--tp-tab:' + tabBredd + ';--tp-kolmin:' + (kolumner.length <= 2 ? 0 : fastaKol + 180) + 'px;--tp-rh:' + tat.rh + 'px;--tp-sh:' + tat.sh + 'px;--tp-hh:' + huvudHojd + 'px">' +
+        '<div class="tp-tabell" id="foTpTab"><div class="tp-rad tp-huvud">' + kolumner.map(k => '<div class="tp-c">' + k.namn + '</div>').join("") + '</div>' + radHtml + '</div>' +
+        '<div class="tp-kalender" id="foTpKal"><div class="tp-kalinre" style="width:' + bredd + 'px;--dw:' + dw + 'px"><div class="tp-kalhuvud fo-tpv-huvud">' + huvud + '</div>' +
+        '<div class="fo-tpv-bak" aria-hidden="true">' + bak + '</div>' +
+        kalRader + (visaIdag ? '<div class="tp-idag fo-tpv-idag" style="left:' + idagX + 'px"></div>' : "") + '</div></div></div>' +
+        '</div>' + (redig ? foTpBankPanel(p) + '<button type="button" class="fo-tp-ladflik' + (foTpBankOppen ? " oppen" : "") + '" id="foTpBankFlik" aria-expanded="' + foTpBankOppen + '" aria-controls="foTpBankLada">' +
+            '<span>Aktivitetsbank</span></button>' : "");
     if (!struktur.length && redig) html += '<p class="hjalp">Skriv i raden <b>Ny aktivitet</b> eller öppna <b>Aktivitetsbanken</b> och lägg till aktiviteter med ett klick. Enter sparar och går till nästa rad, Tab går åt höger.</p>';
     html += '<p class="hjalp fo-tp-hjalp">' + (redig ? "Klicka i en cell för att skriva. Dra en stapel för att flytta, dra i kanten för att ändra längd. " : "") +
         (uppfLage ? "Klicka på statusen för att rapportera prognos, risk eller genomförd leverans – det ändrar aldrig de fastställda tiderna." : "") + '</p>';
@@ -473,9 +573,39 @@ function foVyTidplaner(yta) {
         (r.andringar.length ? '<ul class="fo-tp-andr">' + r.andringar.slice(0, 30).map(a => '<li>' + esc(a) + '</li>').join("") + '</ul>' : "") + '</li>').join("") + '</ul></details>';
     yta.innerHTML = html;
     foTpKoppla(yta, tp, { redig, leda, struktur, vis, dagar, index, dw, ax0, nrAv, uppfLage });
-    const kal = document.getElementById("foTpKal");
-    if (kal && foTpKoppla.scroll !== undefined && foTpKoppla.scrollTp === tp.id) kal.scrollLeft = foTpKoppla.scroll;
+    const kal = document.getElementById("foTpKal"), tab = document.getElementById("foTpTab");
+    if (kal && foTpKoppla.gaTill) {
+        const mal = kal.querySelector('[data-tpkal="' + foTpKoppla.gaTill + '"] .tp-stapel:not(.tp-ghost), [data-tpkal="' + foTpKoppla.gaTill + '"] .fo-tp-milstolpe');
+        if (mal) kal.scrollLeft = Math.max(0, mal.offsetLeft - 80);
+        foTpKoppla.gaTill = "";
+    } else if (kal && foTpKoppla.scroll !== undefined && foTpKoppla.scrollTp === tp.id) kal.scrollLeft = foTpKoppla.scroll;
     else if (kal) kal.scrollLeft = Math.max(0, idagX - 120);
+    if (kal && tab && foTpKoppla.scrollY && foTpKoppla.scrollTp === tp.id) { kal.scrollTop = foTpKoppla.scrollY; tab.scrollTop = foTpKoppla.scrollY; }
+}
+// Utfällbara menyer i verktygsfältet. De ritas om med tidplanen och står kvar öppna.
+function foTpMenyHtml(id, rubrik, inre, aktiv) {
+    return '<details class="fo-tp-kolval fo-tp-meny" data-tpmeny="' + id + '"' + (foTpMeny === id ? " open" : "") + '><summary class="navknapp p4-tonknapp">' + rubrik + (aktiv ? ' <span class="fo-tpv-prick" aria-hidden="true"></span>' : "") + '</summary><div class="fo-tp-kolmeny">' + inre + '</div></details>';
+}
+function foTpPeriodMeny(v, vis) {
+    const val = [["alla", "Hela tidplanen"], ["v4", "Kommande 4 veckor"], ["v8", "Kommande 8 veckor"], ["v12", "Kommande 12 veckor"], ["egen", "Egen period"]];
+    const gaTill = vis.filter(x => x.start && !x.grupp);
+    return foTpMenyHtml("period", "Period", '<div class="fo-tpv-grupp"><b>Visa</b>' + val.map(([k, n]) => '<label class="fo-kryss"><input type="radio" name="foTpvPer" data-tpvper="' + k + '"' + (v.period === k ? " checked" : "") + '> ' + n + '</label>').join("") +
+        '<div class="fo-tpv-datum' + (v.period === "egen" ? "" : " dold") + '"><input class="f" type="date" id="foTpvFran" value="' + esc(v.fran || "") + '" aria-label="Från"><span>–</span><input class="f" type="date" id="foTpvTill" value="' + esc(v.till || "") + '" aria-label="Till"></div></div>' +
+        '<div class="fo-tpv-grupp"><b>Gå till</b><select class="f" id="foTpvGa"><option value="">Välj aktivitet eller milstolpe …</option>' +
+        gaTill.map(x => '<option value="' + x.r.id + '">' + (x.r.typ === "mil" ? "◆ " : "") + esc(x.r.namn) + '</option>').join("") + '</select></div>' +
+        '<p class="hjalp">Perioden ändrar bara vad du ser. Datumen i tidplanen påverkas inte.</p>', v.period !== "alla");
+}
+function foTpVisningMeny(v, rub) {
+    const radio = (namn, attr, lista, varde) => '<div class="tp-nav fo-tpv-seg" role="group" aria-label="' + namn + '">' + lista.map(([k, n]) => '<button type="button" ' + attr + '="' + k + '" aria-pressed="' + (varde === k) + '" class="' + (varde === k ? "vald" : "") + '">' + n + '</button>').join("") + '</div>';
+    const kryss = (id, text, pa, prov) => '<label class="fo-kryss"><input type="checkbox" data-tpvkryss="' + id + '"' + (pa ? " checked" : "") + '>' + (prov ? '<i class="fo-tpv-prov ' + prov + '"></i>' : "") + ' ' + text + '</label>';
+    return foTpMenyHtml("visning", "Visning",
+        '<div class="fo-tpv-grupp"><b>Rubriker i ' + FO_TPV_SKALOR[v.skala].namn.toLowerCase() + 'svyn</b><div class="fo-tpv-rub">' + FO_TPV_NIVAER.map(([k, n]) => '<label class="fo-kryss"><input type="checkbox" data-tpvrub="' + k + '"' + (rub[k] ? " checked" : "") + '> ' + n + '</label>').join("") + '</div></div>' +
+        '<div class="fo-tpv-grupp"><b>Radhöjd</b>' + radio("Radhöjd", "data-tpvtat", Object.keys(FO_TPV_TATHET).map(k => [k, FO_TPV_TATHET[k].namn]), v.tathet) + '</div>' +
+        '<div class="fo-tpv-grupp"><b>Helger</b>' + radio("Helger", "data-tpvhelg", [["dolj", "Dölj"], ["tona", "Tona ned"], ["visa", "Visa"]], v.helger) + '</div>' +
+        '<div class="fo-tpv-grupp"><b>Markera</b>' + kryss("roda", "Röda dagar", v.roda, "rod") + kryss("fria", "Arbetsfria dagar i tidplanen", v.fria, "fri") + kryss("idag", "Dagens datum", v.idag, "idag") + '</div>' +
+        '<div class="fo-tpv-grupp"><b>Rutnät</b>' + radio("Rutnät", "data-tpvrut", [["av", "Av"], ["diskret", "Diskret"], ["tydligt", "Tydligt"]], v.rutnat) + '</div>' +
+        '<div class="fo-tpv-fot"><button type="button" class="p4d-lank" id="foTpvStd">Återställ standard</button></div>' +
+        '<p class="hjalp">Gäller bara din visning. Röda dagar och helger visas, men ändrar inte hur arbetsdagar räknas.</p>');
 }
 function foTpKonflikter(tp) {
     const k = new Map(tp.rader.map(r => [r.id, r])), ut = [];
@@ -505,8 +635,16 @@ function foTpLosKonflikter(tp, tyst) {
 /* ---------- interaktion ---------- */
 function foTpKoppla(yta, tp, c) {
     const p = foP;
-    const kal = document.getElementById("foTpKal");
-    if (kal) kal.addEventListener("scroll", () => { foTpKoppla.scroll = kal.scrollLeft; foTpKoppla.scrollTp = tp.id; });
+    const kal = document.getElementById("foTpKal"), tab = document.getElementById("foTpTab");
+    // tabellen och kalendern scrollar lodrätt tillsammans; rubrikerna står kvar överst
+    let synkar = false;
+    if (kal) kal.addEventListener("scroll", () => {
+        foTpKoppla.scroll = kal.scrollLeft; foTpKoppla.scrollY = kal.scrollTop; foTpKoppla.scrollTp = tp.id;
+        if (tab && !synkar && tab.scrollTop !== kal.scrollTop) { synkar = true; tab.scrollTop = kal.scrollTop; requestAnimationFrame(() => { synkar = false; }); }
+    });
+    if (tab && kal) tab.addEventListener("scroll", () => {
+        if (!synkar && tab.scrollTop !== kal.scrollTop) { synkar = true; kal.scrollTop = tab.scrollTop; foTpKoppla.scrollY = tab.scrollTop; requestAnimationFrame(() => { synkar = false; }); }
+    });
     const g = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
     g("foTpNy", foTpNyDialog);
     g("foTpInst", () => foTpInstDialog(tp));
@@ -515,14 +653,58 @@ function foTpKoppla(yta, tp, c) {
     g("foTpAvbryt", () => foFragaOrsak ? modal("Avbryt revidering", tp.namn, "<p>Ändringarna i arbetsversionen tas bort. Den fastställda tidplanen påverkas inte.</p>",
         [{ txt: "Fortsätt revidera", fn: stangModal }, { txt: "Avbryt revidering", primar: true, fara: true, fn: () => { stangModal(); foGor("tpAvbrytRev", { tid: tp.id }); } }]) : null);
     g("foTpRevTill", () => { foTpFilter.rev = ""; foRita(); });
-    g("foTpIdag", () => { foTpKoppla.scroll = undefined; foRita(); });
-    g("foTpBank", () => { foTpBankOppen = !foTpBankOppen; foRita(); });
+    g("foTpIdag", () => { const v = foTpv(), i = foIdag(); if (v.period === "egen" && (i < v.fran || i > v.till)) foTpvSpara({ period: "alla" }); foTpKoppla.scroll = undefined; foRita(); });
+    // aktivitetsbanken glider ut från höger utan att tidplanen ritas om
+    const lada = (pa) => {
+        foTpBankOppen = pa;
+        const l = document.getElementById("foTpBankLada"), f = document.getElementById("foTpBankFlik"), k = document.getElementById("foTpBank");
+        if (l) { l.classList.toggle("oppen", pa); pa ? l.removeAttribute("inert") : l.setAttribute("inert", ""); }
+        if (f) { f.classList.toggle("oppen", pa); f.setAttribute("aria-expanded", pa); }
+        if (k) { k.classList.toggle("vald", pa); k.setAttribute("aria-pressed", pa); }
+        if (pa) setTimeout(() => { const s = document.getElementById("foTpBankSok"); if (s) s.focus({ preventScroll: true }); }, 260);
+    };
+    g("foTpBank", () => lada(!foTpBankOppen));
+    g("foTpBankFlik", () => lada(!foTpBankOppen));
+    g("foTpBankStang", () => lada(false));
     g("foTpAngra", () => foTpAngraSteg(tp, false));
     g("foTpGorOm", () => foTpAngraSteg(tp, true));
     g("foTpSkriv", () => foTpSkrivDialog(tp));
     g("foTpExport", () => foTpExportera(tp));
     g("foTpFlytta", () => foTpLosKonflikter(tp));
     const sel = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("change", () => fn(el)); };
+    // visning: tidsskala, zoom, period och visningsmenyn (bara personligt, sparas i webbläsaren)
+    const omrita = (nyc, behallScroll) => { foTpvSpara(nyc); if (!behallScroll) foTpKoppla.scroll = undefined; foRita(); };
+    yta.querySelectorAll("[data-tpmeny]").forEach(d => d.addEventListener("toggle", () => { if (d.open) { foTpMeny = d.dataset.tpmeny; yta.querySelectorAll("[data-tpmeny]").forEach(o => { if (o !== d) o.open = false; }); } else if (foTpMeny === d.dataset.tpmeny) foTpMeny = ""; }));
+    yta.querySelectorAll("[data-tpskala]").forEach(b => b.addEventListener("click", () => { foTpMeny = ""; omrita({ skala: b.dataset.tpskala }); }));
+    yta.querySelectorAll("[data-tpzoomsteg]").forEach(b => b.addEventListener("click", () => {
+        const v = foTpv(), dw = foTpvDw(v), ny = Math.max(0.5, Math.min(60, +(dw * (b.dataset.tpzoomsteg === "1" ? 1.25 : 0.8)).toFixed(2)));
+        // håll mitten av det som syns på samma datum
+        if (kal) { const mitt = (kal.scrollLeft + kal.clientWidth / 2) / dw; foTpKoppla.scroll = Math.max(0, mitt * ny - kal.clientWidth / 2); foTpKoppla.scrollTp = tp.id; }
+        foTpvSpara({ dw: Object.assign({}, v.dw, { [v.skala]: ny }) }); foRita();
+    }));
+    g("foTpAnpassa", () => {
+        const v = foTpv(); if (!kal || !c.dagar.length) return;
+        const ny = Math.max(0.5, Math.min(60, +((kal.clientWidth - 2) / c.dagar.length).toFixed(2)));
+        foTpKoppla.scroll = 0; foTpKoppla.scrollTp = tp.id; foTpvSpara({ dw: Object.assign({}, v.dw, { [v.skala]: ny }) }); foRita();
+        status("Perioden är anpassad till skärmens bredd.");
+    });
+    yta.querySelectorAll("[data-tpvper]").forEach(r => r.addEventListener("change", () => {
+        const nyc = { period: r.dataset.tpvper };
+        if (nyc.period === "egen" && !foTpv().fran) { nyc.fran = foTpvMandag(foIdag()); nyc.till = foTpPlus(nyc.fran, 7 * 8 - 1); }
+        omrita(nyc);
+    }));
+    ["foTpvFran", "foTpvTill"].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener("change", () => { const f = document.getElementById("foTpvFran").value, t = document.getElementById("foTpvTill").value; if (f && t && f <= t) omrita({ period: "egen", fran: f, till: t }); }); });
+    sel("foTpvGa", el => { if (!el.value) return; foTpMark = el.value; foTpKoppla.gaTill = el.value; foTpMeny = ""; const v = foTpv(); if (v.period !== "alla") foTpvSpara({ period: "alla" }); foRita(); });
+    yta.querySelectorAll("[data-tpvrub]").forEach(el => el.addEventListener("change", () => {
+        const v = foTpv(), r = Object.assign({}, foTpvRub(v), { [el.dataset.tpvrub]: el.checked ? 1 : 0 });
+        omrita({ rub: Object.assign({}, v.rub, { [v.skala]: r }) }, true);
+    }));
+    yta.querySelectorAll("[data-tptabell]").forEach(b => b.addEventListener("click", () => omrita({ tabell: b.dataset.tptabell }, true)));
+    yta.querySelectorAll("[data-tpvtat]").forEach(b => b.addEventListener("click", () => omrita({ tathet: b.dataset.tpvtat }, true)));
+    yta.querySelectorAll("[data-tpvhelg]").forEach(b => b.addEventListener("click", () => omrita({ helger: b.dataset.tpvhelg })));
+    yta.querySelectorAll("[data-tpvrut]").forEach(b => b.addEventListener("click", () => omrita({ rutnat: b.dataset.tpvrut }, true)));
+    yta.querySelectorAll("[data-tpvkryss]").forEach(el => el.addEventListener("change", () => omrita({ [el.dataset.tpvkryss]: el.checked }, true)));
+    g("foTpvStd", () => { const v = foTpv(); foSkrivLs(FO_TPV_LS, Object.assign({}, FO_TPV_STD, { skala: v.skala })); foTpKoppla.scroll = undefined; foRita(); status("Visningen är återställd till standard."); });
     sel("foTpVal", el => { foTpVal = el.value; foTpFilter.rev = ""; foTpMark = ""; foTpKoppla.scroll = undefined; foRita(); });
     sel("foTpDisc", el => { foTpFilter.disc = el.value; foRita(); });
     sel("foTpMin", el => { foTpFilter.min = el.checked; foRita(); });
@@ -540,7 +722,7 @@ function foTpKoppla(yta, tp, c) {
     yta.querySelectorAll("[data-tpuppf]").forEach(b => b.addEventListener("click", () => foTpUppfDialog(tp, b.dataset.tpuppf)));
     yta.querySelectorAll("[data-tpverk]").forEach(b => b.addEventListener("click", () => foTpVerktyg(tp, b.dataset.tpverk)));
     // markera rad (nummer)
-    yta.querySelectorAll("[data-tpnr]").forEach(el => el.addEventListener("click", () => { foTpMark = foTpMark === el.dataset.tpnr ? "" : el.dataset.tpnr; foRita(); }));
+    yta.querySelectorAll("[data-tpnr]").forEach(el => el.addEventListener("click", () => { foTpMark = foTpMark === el.dataset.tpnr ? "" : el.dataset.tpnr; if (foTpMark) foTpKoppla.gaTill = foTpMark; foRita(); }));
     if (!c.redig) return;
     // direktredigering
     yta.querySelectorAll(".tp-tabell .tp-e").forEach(el => el.addEventListener("click", () => foTpBorja(tp, el, c)));
@@ -579,6 +761,8 @@ function foTpKolValHtml(uppfLage) {
         '<p class="hjalp">Gäller bara din visning. Inget i tidplanen ändras.</p></div></details>';
 }
 function foTpBorja(tp, el, c) {
+    // alla tomma rader skriver i första lediga raden (där den nya aktiviteten hamnar)
+    if (el.closest(".tp-platshallare")) { const f = document.querySelector('.tp-tabell [data-tprad="ny"]:not(.tp-platshallare) [data-tpfalt="namn"]'); if (f) el = f; }
     if (el.classList.contains("redigerar")) return;
     const radEl = el.closest("[data-tprad]"), id = radEl.dataset.tprad, falt = el.dataset.tpfalt;
     const p = foP, r = id === "ny" ? null : tp.rader.find(x => x.id === id);
@@ -688,12 +872,21 @@ function foTpDra(tp, el, e, c) {
         el.removeEventListener("pointermove", flytta); el.removeEventListener("pointerup", slapp); el.removeEventListener("pointercancel", slapp);
         document.body.classList.remove("tp-drar");
         if (!dx) { el.classList.remove("drar"); foTpMark = id; foRita(); return; }
-        const ny = (iso) => foTpArbPlus(tp, foTpNasta(tp, iso, 1), dx);
+        // dx är kolumner i visningen (med eller utan helger). Räkna om till arbetsdagar från referensdatumet.
+        const arbDx = (ref) => {
+            const i0 = c.index[ref] !== undefined ? c.index[ref] : null;
+            if (i0 === null) return dx;
+            const mal = c.dagar[Math.max(0, Math.min(c.dagar.length - 1, i0 + dx))];
+            return foTpArbMellan(tp, ref, foTpNasta(tp, mal, dx > 0 ? 1 : -1));
+        };
+        const ref = hand === "h" ? foTpNasta(tp, r.slut, -1) : foTpNasta(tp, r.start, 1), n = arbDx(ref);
+        if (!n) { el.classList.remove("drar"); foTpMark = id; foRita(); return; }
+        const ny = (iso) => foTpArbPlus(tp, foTpNasta(tp, iso, 1), n);
         let rad;
         if (r.typ === "mil") rad = { id, start: ny(r.start) };
-        else if (hand === "h") { const s = foTpArbPlus(tp, foTpNasta(tp, r.slut, -1), dx); rad = { id, slut: s < r.start ? r.start : s }; }
-        else if (hand === "v") { const s = foTpArbPlus(tp, foTpNasta(tp, r.start, 1), dx); rad = { id, start: s > r.slut ? r.slut : s }; }
-        else rad = { id, start: ny(r.start), slut: foTpArbPlus(tp, foTpNasta(tp, r.slut, -1), dx) };
+        else if (hand === "h") { const s = foTpArbPlus(tp, foTpNasta(tp, r.slut, -1), n); rad = { id, slut: s < r.start ? r.start : s }; }
+        else if (hand === "v") { const s = foTpArbPlus(tp, foTpNasta(tp, r.start, 1), n); rad = { id, start: s > r.slut ? r.slut : s }; }
+        else rad = { id, start: ny(r.start), slut: foTpArbPlus(tp, foTpNasta(tp, r.slut, -1), n) };
         foTpMark = id;
         foTpGor(tp, "tpRad", { rad }, true);
         if (tp.omplanering === "auto") foTpLosKonflikter(foTp(foP, tp.id), true);
@@ -844,7 +1037,8 @@ function foTpBankPanel(p) {
     const disc = [...new Set(alla.map(x => x.disc).filter(Boolean))].sort();
     const grupper = {};
     l.slice(0, 400).forEach(x => { (grupper[x.kat] = grupper[x.kat] || []).push(x); });
-    return '<aside class="fo-tp-bank" aria-label="Aktivitetsbank"><div class="fo-tp-bankhuvud"><b>Aktivitetsbank</b><button type="button" class="p4d-lank" id="foTpBankImp">Importera …</button></div>' +
+    return '<aside class="fo-tp-bank fo-tp-lada' + (foTpBankOppen ? " oppen" : "") + '" id="foTpBankLada" aria-label="Aktivitetsbank"' + (foTpBankOppen ? "" : " inert") + '><div class="fo-tp-bankhuvud"><b>Aktivitetsbank</b><span><button type="button" class="p4d-lank" id="foTpBankImp">Importera …</button>' +
+        '<button type="button" class="fo-tp-ladstang" id="foTpBankStang" aria-label="Stäng aktivitetsbanken">×</button></span></div>' +
         '<input class="f" id="foTpBankSok" placeholder="Sök aktivitet …" value="' + esc(foTpBankSok) + '">' +
         '<div class="fo-tp-bankfilter"><select class="f" id="foTpBankKat"><option value="">Alla kategorier</option>' + kat.map(k => '<option' + (k === foTpBankKat ? " selected" : "") + '>' + esc(k) + '</option>').join("") + '</select>' +
         '<select class="f" id="foTpBankDisc"><option value="">Disciplin</option>' + disc.map(k => '<option' + (k === foTpBankDisc ? " selected" : "") + '>' + esc(k) + '</option>').join("") + '</select>' +

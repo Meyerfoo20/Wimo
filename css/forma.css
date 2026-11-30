@@ -1411,3 +1411,128 @@ body.modul-forma .fo-nygrupp.fo-bara.dold { display: none; }
 .fo-mejlknappar a.mknapp { text-decoration: none; display: inline-flex; align-items: center; }
 .fo-punktlista { margin: 0 0 10px; padding-left: 20px; }
 @media (max-width: 560px) { .fo-mejlrad { flex-direction: column; align-items: stretch; } .fo-mejlknappar > * { flex: 1; justify-content: center; } }
+
+/* ==== Forma tidplan – visning steg A (Marcus 7b) ====================================
+   Klassisk, kompakt tidplan med Wimos uttryck: raka staplar, tunn mörk kontur, solid fyllning
+   och Wimos färgade vänsterkant (som posterna på tavlan). Bara Formas tidplan (.fo-tpv). */
+.fo-tpv {
+  --tpv-kontur: color-mix(in srgb, var(--text-main) 82%, transparent);
+  --tpv-linje-dag: color-mix(in srgb, var(--border-light) 70%, transparent);
+  --tpv-linje-vk: var(--border-color);
+  --tpv-linje-man: color-mix(in srgb, var(--text-muted) 55%, var(--border-color));
+  --tpv-linje-ar: color-mix(in srgb, var(--text-main) 70%, transparent);
+  --tpv-helg: color-mix(in srgb, var(--text-muted) 7%, transparent);
+  --tpv-helg-tydlig: color-mix(in srgb, var(--text-muted) 14%, transparent);
+  --tpv-rod: color-mix(in srgb, var(--leverans) 11%, transparent);
+  --tpv-fri: color-mix(in srgb, var(--ue) 30%, transparent);
+  border-radius: var(--r-m, 10px);
+}
+/* rubriker och tabell står kvar när man scrollar */
+.fo-tpv .tp-tabell, .fo-tpv .tp-kalender { max-height: calc(100vh - 230px); min-height: 160px; overflow-y: auto; }
+.fo-tpv .tp-tabell { scrollbar-width: none; }
+.fo-tpv .tp-tabell::-webkit-scrollbar { display: none; }
+.fo-tpv .tp-huvud { position: sticky; top: 0; z-index: 6; height: var(--tp-hh); align-items: end; padding-bottom: 5px; box-sizing: border-box; }
+.fo-tpv .tp-kalhuvud { position: sticky; top: 0; z-index: 6; height: var(--tp-hh); }
+/* tabellen i kompakt läge */
+.fo-tpv .tp-rad:not(.tp-huvud) { font-size: 13px; }
+.fo-tpv .tp-rad:not(.tp-huvud) .tp-c { padding-top: 0; padding-bottom: 0; }
+/* kalenderrubriker: flera nivåer, luftiga och lugna */
+.fo-tpv-hrad { position: absolute; left: 0; right: 0; height: 20px; border-bottom: 1px solid var(--border-light); }
+.fo-tpv-hrad:last-child { border-bottom: 0; }
+.fo-tpv .tp-kalhuvud .fo-tpv-h { position: absolute; top: 0; height: 20px; padding: 0 0 0 6px; border-right: 1px solid var(--border-light); font-size: 11px; font-weight: 700; color: var(--text-muted); justify-content: flex-start; }
+.fo-tpv .tp-kalhuvud .n-ar .fo-tpv-h { color: var(--text-main); font-weight: 800; border-right-color: var(--tpv-linje-ar); }
+.fo-tpv .tp-kalhuvud .n-kvartal .fo-tpv-h { font-weight: 700; }
+.fo-tpv .tp-kalhuvud .n-manad .fo-tpv-h { color: var(--text-main); border-right-color: var(--tpv-linje-man); }
+.fo-tpv .tp-kalhuvud .n-vecka .fo-tpv-h { font-weight: 600; border-right-color: var(--tpv-linje-vk); }
+.fo-tpv .tp-kalhuvud :is(.n-datum, .n-veckodag) .fo-tpv-h { padding: 0; justify-content: center; font-weight: 600; font-size: 10.5px; }
+.fo-tpv .tp-kalhuvud .n-datum .fo-tpv-h { color: var(--text-main); }
+.fo-tpv .tp-kalhuvud .fo-tpv-h.helg { color: var(--text-faint); }
+.fo-tpv .tp-kalhuvud .fo-tpv-h.rod { color: var(--leverans); }
+.fo-tpv .tp-kalhuvud .fo-tpv-h.idag { color: var(--accent-pop); font-weight: 800; box-shadow: inset 0 -2px 0 var(--accent-pop); }
+/* bakgrund: ytor och linjer bakom raderna */
+.fo-tpv-bak { position: absolute; left: 0; right: 0; top: var(--tp-hh); bottom: 0; pointer-events: none; z-index: 0; }
+.fo-tpv.daglinjer:not(.rut-av) .fo-tpv-bak { background: repeating-linear-gradient(90deg, transparent 0 calc(var(--dw) - 1px), var(--tpv-linje-dag) calc(var(--dw) - 1px) var(--dw)); }
+.fo-tpv-yta { position: absolute; top: 0; bottom: 0; }
+.fo-tpv-yta.helg { background: var(--tpv-helg); }
+.fo-tpv-yta.helg.tydlig { background: var(--tpv-helg-tydlig); }
+.fo-tpv-yta.rod { background: var(--tpv-rod); }
+.fo-tpv-yta.fri { background: repeating-linear-gradient(135deg, var(--tpv-fri) 0 2px, transparent 2px 6px); }
+.fo-tpv-linje { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--tpv-linje-vk); }
+.fo-tpv-linje.man { border-left-color: var(--tpv-linje-man); }
+.fo-tpv-linje.ar { border-left: 1.5px solid var(--tpv-linje-ar); }
+.fo-tpv.rut-tydligt { --tpv-linje-dag: var(--border-light); --tpv-linje-vk: color-mix(in srgb, var(--text-muted) 45%, var(--border-color)); --tpv-linje-man: color-mix(in srgb, var(--text-main) 55%, transparent); }
+.fo-tpv.rut-av .tp-kalrad { border-bottom-color: transparent; }
+/* raderna: ingen egen bakgrund, så att rutnätet syns igenom */
+.fo-tpv .tp-kalrad { background: none; z-index: 1; border-bottom: 1px solid var(--tpv-linje-dag); }
+.fo-tpv.rut-tydligt .tp-kalrad { border-bottom-color: var(--border-light); }
+.fo-tpv .tp-rad:not(.tp-huvud) { border-bottom-color: var(--tpv-linje-dag); }
+/* staplar: raka, solida, tunn mörk kontur och Wimos färgade vänsterkant */
+.fo-tpv .tp-kalrad .tp-stapel {
+  top: calc((var(--tp-rh) - var(--tp-sh)) / 2);
+  height: var(--tp-sh);
+  box-sizing: border-box;
+  border: 1px solid var(--tpv-kontur);
+  border-left: 4px solid var(--tpc, var(--produktion));
+  border-radius: 0;
+  background: color-mix(in srgb, var(--tpc, var(--produktion)) 40%, var(--bg-card));
+  color: var(--text-main);
+  font-size: 10.5px;
+  font-weight: 800;
+  box-shadow: none;
+}
+.fo-tpv .tp-kalrad .tp-stapel:hover { filter: none; background: color-mix(in srgb, var(--tpc, var(--produktion)) 50%, var(--bg-card)); }
+.fo-tpv .tp-kalrad .tp-stapel.drar { box-shadow: 2px 2px 0 color-mix(in srgb, var(--text-main) 25%, transparent); }
+.fo-tpv .tp-kalrad .tp-stapel .tp-dgr { padding: 0 4px; background: color-mix(in srgb, var(--bg-card) 80%, transparent); line-height: 1.2; }
+.fo-tpv .tp-kalrad .tp-ghost { background: none; border: 1px dashed var(--tpv-kontur); border-left-width: 1px; }
+/* gruppstapel: smal mörk stapel med små fötter i ändarna (klassisk sammanfattning) */
+.fo-tpv .fo-tp-gstapel { top: calc(var(--tp-rh) / 2 - 4px) !important; height: 7px !important; border: 0 !important; background: var(--text-main) !important; overflow: visible; }
+.fo-tpv .fo-tp-gstapel::before, .fo-tpv .fo-tp-gstapel::after { content: ""; position: absolute; top: 100%; border: 4px solid transparent; border-top: 4px solid var(--text-main); }
+.fo-tpv .fo-tp-gstapel::before { left: 0; border-left-color: var(--text-main); border-width: 4px 4px 0 0; }
+.fo-tpv .fo-tp-gstapel::after { right: 0; border-right-color: var(--text-main); border-width: 4px 0 0 4px; }
+/* milstolpe: svart diamant med tunn ljus kant så den syns mot rutnätet */
+.fo-tpv .fo-tp-milstolpe { top: calc(var(--tp-rh) / 2 - 6px); width: 12px; height: 12px; margin-left: -6px; background: var(--text-main); box-shadow: 0 0 0 1.5px var(--bg-card); }
+/* dagens datum */
+.fo-tpv .fo-tpv-idag { top: var(--tp-hh); width: 2px; margin-left: -1px; background: var(--accent-pop); opacity: .8; z-index: 2; }
+/* verktygsfältets menyer */
+.fo-tp-meny .fo-tp-kolmeny { min-width: 260px; gap: 12px; }
+.fo-tpv-grupp { display: grid; gap: 6px; }
+.fo-tpv-grupp > b { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.fo-tpv-rub { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.fo-tpv-seg { display: inline-flex; }
+.fo-tpv-seg button { height: 30px !important; padding: 0 10px !important; font-size: 12.5px; }
+.fo-tpv-datum { display: flex; align-items: center; gap: 6px; }
+.fo-tpv-datum.dold { display: none; }
+.fo-tpv-datum .f { height: 32px; padding: 0 8px; }
+.fo-tpv-fot { border-top: 1px solid var(--border-light); padding-top: 8px; }
+.fo-tpv-prov { display: inline-block; width: 14px; height: 12px; margin-left: 2px; vertical-align: -2px; border: 1px solid var(--border-color); }
+.fo-tpv-prov.rod { background: var(--tpv-rod, color-mix(in srgb, var(--leverans) 11%, transparent)); }
+.fo-tpv-prov.fri { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ue) 30%, transparent) 0 2px, transparent 2px 5px); }
+.fo-tpv-prov.idag { width: 2px; border: 0; background: var(--accent-pop); margin-left: 6px; margin-right: 4px; }
+.fo-tpv-prick { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-pop); margin-left: 4px; vertical-align: 2px; }
+.fo-tp-meny #foTpvGa { width: 100%; }
+/* rubrikens text följer med i vänsterkanten när man scrollar i sidled */
+.fo-tpv .tp-kalhuvud .fo-tpv-h b { position: sticky; left: 6px; font: inherit; overflow: hidden; text-overflow: clip; }
+.fo-tpv .tp-kalhuvud :is(.n-datum, .n-veckodag) .fo-tpv-h b { position: static; }
+.fo-tpv .tp-kalhuvud .fo-tpv-h { overflow: clip; }
+.fo-tp-meny .fo-tp-kolmeny { left: 0; right: auto; }
+/* tomma rader att skriva i */
+.fo-tpv .tp-platshallare .tp-nr { color: var(--text-faint); }
+.fo-tpv .tp-platshallare .tp-e { cursor: text; }
+/* aktivitetsbanken: låda som glider ut från höger */
+.fo-tp-lada { position: fixed; top: 70px; right: 0; bottom: 0; width: 380px; max-width: calc(100vw - 40px); max-height: none; z-index: 45;
+  border-radius: var(--r-l) 0 0 0; border-right: 0; border-bottom: 0; box-shadow: -12px 0 32px rgba(0, 0, 0, .10);
+  transform: translateX(100%); visibility: hidden; transition: transform .26s cubic-bezier(.2, .7, .2, 1), visibility 0s linear .26s; }
+.fo-tp-lada.oppen { transform: none; visibility: visible; transition: transform .26s cubic-bezier(.2, .7, .2, 1); }
+.fo-tp-lada .fo-tp-bankhuvud > span { display: flex; align-items: center; gap: 10px; }
+.fo-tp-ladstang { width: 30px; height: 30px; border: 0; border-radius: var(--r-s); background: color-mix(in srgb, currentColor 7%, transparent); color: var(--text-main); font-size: 18px; line-height: 1; cursor: pointer; }
+.fo-tp-ladstang:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+/* fliken i högerkanten, följer med lådan */
+.fo-tp-ladflik { position: fixed; top: 50%; right: 0; z-index: 46; transform: translateY(-50%); transition: right .26s cubic-bezier(.2, .7, .2, 1);
+  writing-mode: vertical-rl; rotate: 180deg; padding: 14px 7px; border: 1px solid var(--border-color); border-left: 0; border-radius: 0 var(--r-s) var(--r-s) 0;
+  background: var(--text-main); color: var(--bg-card); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .03em; cursor: pointer; box-shadow: 4px 0 14px rgba(0,0,0,.10); }
+.fo-tp-ladflik:hover { background: color-mix(in srgb, var(--text-main) 88%, var(--bg-card)); }
+.fo-tp-ladflik.oppen { right: min(380px, calc(100vw - 40px)); }
+.fo-tp-ladflik:focus-visible { outline: 2px solid var(--accent-pop); outline-offset: 2px; }
+@media (max-width: 700px) { .fo-tp-lada { width: calc(100vw - 40px); } }
+/* smala skärmar: tabellen kan scrollas i sidled, visa en tunn scrollbar */
+@media (max-width: 1250px) { .fo-tpv .tp-tabell { scrollbar-width: thin; } .fo-tpv .tp-tabell::-webkit-scrollbar { display: block; height: 8px; width: 8px; } }
