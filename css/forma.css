@@ -1534,5 +1534,85 @@ body.modul-forma .fo-nygrupp.fo-bara.dold { display: none; }
 .fo-tp-ladflik.oppen { right: min(380px, calc(100vw - 40px)); }
 .fo-tp-ladflik:focus-visible { outline: 2px solid var(--accent-pop); outline-offset: 2px; }
 @media (max-width: 700px) { .fo-tp-lada { width: calc(100vw - 40px); } }
-/* smala skärmar: tabellen kan scrollas i sidled, visa en tunn scrollbar */
-@media (max-width: 1250px) { .fo-tpv .tp-tabell { scrollbar-width: thin; } .fo-tpv .tp-tabell::-webkit-scrollbar { display: block; height: 8px; width: 8px; } }
+
+/* ==== Forma tidplan – steg B: formatering, text vid staplarna, teckenförklaring ==== */
+/* egen formatering: fyllnadsfärg, mönster i egen färg, kontur. Wimos vänsterkant blir en mörkare ton av fyllningen. */
+.fo-tpv .tp-kalrad .tp-stapel.fmt, .fo-tpf-prov.fmt {
+  --mf: #111111;
+  background-color: var(--fyll, color-mix(in srgb, var(--tpc, var(--produktion)) 40%, var(--bg-card)));
+  border: var(--kt, 1px) solid var(--kc, var(--tpv-kontur, #222));
+  border-left: 4px solid color-mix(in srgb, var(--fyll, var(--produktion)) 62%, #000);
+}
+.tp-stapel.fmt.m-dh { background-image: repeating-linear-gradient(-45deg, var(--mf) 0 1.2px, transparent 1.2px 6px); }
+.tp-stapel.fmt.m-dv { background-image: repeating-linear-gradient(45deg, var(--mf) 0 1.2px, transparent 1.2px 6px); }
+.tp-stapel.fmt.m-kryss { background-image: repeating-linear-gradient(45deg, var(--mf) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, var(--mf) 0 1px, transparent 1px 6px); }
+.tp-stapel.fmt.m-hor { background-image: repeating-linear-gradient(0deg, var(--mf) 0 1px, transparent 1px 4px); }
+.tp-stapel.fmt.m-ver { background-image: repeating-linear-gradient(90deg, var(--mf) 0 1px, transparent 1px 5px); }
+.tp-stapel.fmt.m-prick { background-image: radial-gradient(var(--mf) 1px, transparent 1.4px); background-size: 6px 6px; background-position: 1px 1px; }
+.tp-stapel.fmt.m-rut { background-image: repeating-linear-gradient(0deg, var(--mf) 0 1px, transparent 1px 5px), repeating-linear-gradient(90deg, var(--mf) 0 1px, transparent 1px 5px); }
+.tp-stapel.fmt.m-ofylld { background: transparent !important; border-left: var(--kt, 1px) solid var(--kc, var(--tpv-kontur, #222)) !important; }
+.fo-tpv .tp-kalrad .tp-stapel.fmt:hover { background-color: color-mix(in srgb, var(--fyll, var(--produktion)) 88%, #000); filter: none; }
+.fo-tpv .tp-kalrad .tp-stapel.fmt.m-ofylld:hover { background: color-mix(in srgb, var(--text-main) 6%, transparent); }
+/* text före, i och efter stapeln – alltid läsbar, oberoende av fyllning och mönster */
+.fo-tpv-info { position: absolute; top: 0; height: var(--tp-rh); display: flex; align-items: center; white-space: nowrap; font-size: 11.5px; color: var(--text-main); pointer-events: none; z-index: 2; }
+.fo-tpv-info.fore { transform: translateX(-100%); color: var(--text-muted); font-weight: 600; }
+.fo-tpv-info.efter { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.fo-tpv-info.grupp { font-weight: 800; }
+.fo-tpv .tp-kalrad .tp-stapel .tp-dgr { white-space: nowrap; overflow: hidden; max-width: calc(100% - 8px); }
+.fo-tpf-prick { background: var(--fyll) !important; }
+/* teckenförklaring */
+.fo-tpv-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--r-m, 10px); background: var(--bg-card); font-size: 12.5px; }
+.fo-tpv-legend > b { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); margin-right: 4px; }
+.fo-tpv-legend > b small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.fo-tpv-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.fo-tpv-legend .p4d-lank { margin-left: auto; }
+.fo-tpv-legend.tom { justify-content: flex-start; padding: 8px 14px; border-style: dashed; }
+.fo-tpf-prov { position: relative; display: inline-block; width: 30px; height: 12px; flex: none; box-sizing: border-box; vertical-align: middle; }
+.fo-tpf-prov:not(.fmt) { background: color-mix(in srgb, var(--produktion) 40%, var(--bg-card)); border: 1px solid var(--tpv-kontur, #222); border-left: 4px solid var(--produktion); }
+.fo-tpf-mil { display: inline-block; width: 10px; height: 10px; background: var(--text-main); transform: rotate(45deg); margin: 0 4px; }
+/* Format-menyn */
+.fo-tp-meny[data-tpmeny="format"] .fo-tp-kolmeny { min-width: 340px; max-height: calc(100vh - 300px); overflow-y: auto; }
+.fo-tpf-mal { font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: var(--r-s); background: color-mix(in srgb, var(--text-main) 5%, transparent); }
+.fo-tpf-mal small { display: block; color: var(--text-muted); }
+.fo-tpf-av { opacity: .45; pointer-events: none; }
+.fo-tpf-palett { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.fo-tpf-ruta { height: 22px; border: 1px solid color-mix(in srgb, var(--text-main) 18%, transparent); border-radius: 4px; background: var(--c); cursor: pointer; padding: 0; }
+.fo-tpf-ruta:hover { transform: translateY(-1px); border-color: var(--text-main); }
+.fo-tpf-ruta.vald { outline: 2px solid var(--text-main); outline-offset: 1px; }
+.fo-tpf-egen { display: flex; gap: 6px; align-items: center; }
+.fo-tpf-egen input[type="color"] { width: 38px; height: 32px; padding: 2px; border: 1px solid var(--border-color); border-radius: var(--r-s); background: var(--bg-card); cursor: pointer; }
+.fo-tpf-egen .f { height: 32px; padding: 0 8px; flex: 1; min-width: 0; }
+.fo-tpf-senast { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.fo-tpf-senast small { color: var(--text-muted); margin-right: 4px; }
+.fo-tpf-senast .fo-tpf-ruta { width: 22px; }
+.fo-tpf-monster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.fo-tpf-mknapp { display: grid; justify-items: center; gap: 4px; padding: 7px 4px 5px; border: 1px solid var(--border-color); border-radius: var(--r-s); background: var(--bg-card); font: inherit; font-size: 10.5px; color: var(--text-muted); cursor: pointer; }
+.fo-tpf-mknapp .fo-tpf-prov { width: 100%; height: 14px; }
+.fo-tpf-mknapp:hover { border-color: var(--text-muted); }
+.fo-tpf-mknapp.vald { border-color: var(--text-main); color: var(--text-main); box-shadow: inset 0 0 0 1px var(--text-main); }
+.fo-tpf-rad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12.5px; }
+.fo-tpf-rad label { display: inline-flex; align-items: center; gap: 6px; }
+.fo-tpf-rad input[type="color"] { width: 30px; height: 26px; padding: 1px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-card); cursor: pointer; }
+.fo-tpf-sparade { display: flex; flex-wrap: wrap; gap: 6px; }
+.fo-tpf-sparade small { color: var(--text-muted); }
+.fo-tpf-kombo { display: inline-flex; align-items: center; border: 1px solid var(--border-color); border-radius: 999px; overflow: hidden; }
+.fo-tpf-kombo > button:first-child { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; color: var(--text-main); }
+.fo-tpf-kombo .fo-tpf-prov { width: 20px; height: 10px; }
+.fo-tpf-kbort { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 0 8px; font-size: 15px; line-height: 1; }
+.fo-tpf-kbort:hover { color: var(--leverans); }
+.fo-tpf-fot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fo-tpf-fot .p4d-lank { margin-left: auto; }
+/* text-val i Visning */
+.fo-tpv-info-val { display: grid; gap: 6px; }
+.fo-tpv-info-val > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fo-tpv-info-val small { width: 58px; color: var(--text-muted); font-size: 11.5px; }
+.fo-tpv-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--border-color); border-radius: 999px; font-size: 11.5px; cursor: pointer; user-select: none; }
+.fo-tpv-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.fo-tpv-chip:has(input:checked) { background: var(--text-main); border-color: var(--text-main); color: var(--bg-card); }
+.fo-tpv-chip:has(input:focus-visible) { outline: 2px solid var(--accent-pop); outline-offset: 1px; }
+.fo-tp-meny[data-tpmeny="visning"] .fo-tp-kolmeny { min-width: 330px; max-height: calc(100vh - 260px); overflow-y: auto; }
+/* teckenförklaringens dialog */
+.fo-tplg { display: grid; gap: 8px; }
+.fo-tplg-rad { display: grid; grid-template-columns: 34px 34px 130px 1fr 28px; gap: 6px; align-items: center; }
+.fo-tplg-rad input[type="color"] { width: 34px; height: 32px; padding: 2px; border: 1px solid var(--border-color); border-radius: var(--r-s); background: var(--bg-card); }
+.fo-tplg-rad .f { height: 34px; }
