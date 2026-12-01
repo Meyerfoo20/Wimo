@@ -48,10 +48,12 @@ const HJALP_SEKTIONER = [
       html:
         "<h4>Posttyperna</h4>" +
         '<ul class="hj-typer">' +
-        '<li><span class="hj-prick c-mote"></span><b>Möte</b> — byggmöten, samordning, besiktningar.</li>' +
+        '<li><span class="hj-prick c-mote"></span><b>Möte</b> — byggmöten och samordning.</li>' +
         '<li><span class="hj-prick c-produktion"></span><b>Produktion</b> — det laget lovar att göra. Räknas i planpålitligheten.</li>' +
         '<li><span class="hj-prick c-avrop"></span><b>Avrop</b> — dagen beställningen ska gå iväg.</li>' +
-        '<li><span class="hj-prick c-leverans"></span><b>Leverans / viktigt</b> — leveranser och sådant som inte får missas.</li>' +
+        '<li><span class="hj-prick c-leverans"></span><b>Leverans</b> — material och leveranser till arbetsplatsen.</li>' +
+        '<li><span class="hj-prick c-viktigt"></span><b>Viktigt</b> — sådant som inte får missas, t.ex. myndighetsbesök eller avstängningar.</li>' +
+        '<li><span class="hj-prick c-besiktning"></span><b>Besiktning</b> — besiktningar och kontroller, t.ex. förbesiktning, slutbesiktning eller armeringskontroll.</li>' +
         '<li><span class="hj-prick c-ue"></span><b>UE</b> — underentreprenörernas arbeten och starter på plats, t.ex. flytspackling eller håltagning.</li>' +
         '<li>I <b>Snabb post</b> väljer du <i>Till och med</i> för att lägga in samma sak flera dagar i rad, t.ex. måndag till onsdag: det blir en post per dag. Med <b>Duplicera</b> på ett kort gör du en kopia, eller en kopia per dag med Till och med.</li>' +
         '<li><span class="hj-prick c-franvaro"></span><b>Frånvaro</b> — semester, sjukdom, utbildning. Kan gå över flera dagar.</li>' +

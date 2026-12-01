@@ -322,7 +322,7 @@ function dbPosterHtml(d, kan) {
     const poster = d.poster || [];
     if (!poster.length)
         return '<p class="db-inga">Inga poster på tavlan den här dagen.</p>';
-    const ordning = ["produktion", "ue", "leverans", "avrop", "mote", "franvaro", "ovrigt"];
+    const ordning = ["produktion", "ue", "leverans", "avrop", "besiktning", "viktigt", "mote", "franvaro", "ovrigt"];
     const sorterade = poster.slice().sort((a, b) => ordning.indexOf(a.typ) - ordning.indexOf(b.typ));
     return '<ul class="db-poster">' + sorterade.map(x => {
         const i = poster.indexOf(x);

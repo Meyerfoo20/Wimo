@@ -313,3 +313,42 @@ html[data-tema="mork"] .p4-tema .ik-mane { display: none; }
   html[data-tema="mork"] { --skugga-hard: 5px 5px 0 rgba(0, 0, 0, .55); }
   html[data-tema="mork"] .p4-btn-primar:hover { box-shadow: 3px 3px 0 rgba(0, 0, 0, .6); }
 }
+
+/* ---- Posttyperna Viktigt och Besiktning (delad från "Leverans / viktigt") ---- */
+:root {
+  --viktigt: #a3195b; --viktigt-fyll: #f8dde9; --viktigt-kant: #e2a1c0;
+  --besiktning: #4f6a12; --besiktning-fyll: #e6edd0; --besiktning-kant: #b5c587;
+}
+@media screen {
+  html[data-tema="mork"] {
+    --viktigt: #ff86ba; --viktigt-fyll: #431a2c; --viktigt-kant: #8a3a5e;
+    --besiktning: #b9d66b; --besiktning-fyll: #2b3413; --besiktning-kant: #5d7027;
+  }
+}
+.kort.t-viktigt { --kc: var(--viktigt); background: var(--viktigt-fyll); border-color: var(--viktigt-kant); border-left-color: var(--viktigt); border-bottom-color: var(--viktigt); }
+.kort.t-besiktning { --kc: var(--besiktning); background: var(--besiktning-fyll); border-color: var(--besiktning-kant); border-left-color: var(--besiktning); border-bottom-color: var(--besiktning); }
+.kort.t-viktigt .txt, .kort.t-besiktning .txt { color: var(--text-main); font-weight: 500; }
+.kort.t-viktigt.klar, .kort.t-besiktning.klar { --kc: var(--text-faint); background: #f8f7f3; border-color: var(--border-light); border-left-color: var(--border-strong); border-bottom-color: var(--border-strong); }
+html[data-tema="mork"] .kort.t-viktigt.klar, html[data-tema="mork"] .kort.t-besiktning.klar { background: var(--bg-alt); }
+.p4-chip.c-viktigt { --cc: var(--viktigt); --cf: var(--viktigt-fyll); --ck: var(--viktigt-kant); }
+.p4-chip.c-besiktning { --cc: var(--besiktning); --cf: var(--besiktning-fyll); --ck: var(--besiktning-kant); }
+.hj-prick.c-viktigt { background: var(--viktigt); }
+.hj-prick.c-besiktning { background: var(--besiktning); }
+.db-post.t-viktigt { --kc: var(--viktigt); }
+.db-post.t-besiktning { --kc: var(--besiktning); }
+.an-typ.t-viktigt { border-color: var(--viktigt); }
+.an-typ.t-besiktning { border-color: var(--besiktning); }
+.dvrad.t-viktigt b { color: var(--viktigt); }
+.dvrad.t-besiktning b { color: var(--besiktning); }
+.dk-kort.t-viktigt { background: var(--viktigt-fyll); border-color: var(--viktigt-kant); border-left-color: var(--viktigt); }
+.dk-kort.t-besiktning { background: var(--besiktning-fyll); border-color: var(--besiktning-kant); border-left-color: var(--besiktning); }
+@media print {
+  .ukort.t-viktigt { border-left-color: var(--viktigt); background: var(--viktigt-fyll); }
+  .ukort.t-besiktning { border-left-color: var(--besiktning); background: var(--besiktning-fyll); }
+}
+.snabbtyp button.vald[data-t="viktigt"] { background: var(--viktigt); }
+.snabbtyp button.vald[data-t="besiktning"] { background: var(--besiktning); }
+/* Nio posttyper: filterknapparna lite mindre så att de ryms på en rad */
+.p4-filter { gap: 5px; }
+.p4-filter .p4-chip { gap: 5px; padding: 4px 9px 4px 7px; font-size: 12px; }
+.p4-filter .p4-chip .p4-chipprick { width: 13px; height: 13px; border-radius: 3px; }

@@ -1259,6 +1259,7 @@ function foObj(p, ref) {
     if (ref.typ === "atgard") return foAtgard(p, ref.id);
     if (ref.typ === "inlagg") return foInlagg(p, ref.id);
     if (ref.typ === "protokoll") return (p.protokoll || []).find(x => x.id === ref.id) || null;
+    if (ref.typ === "risk") return (p.risker || []).find(x => x.id === ref.id) || null;
     return null;
 }
 function foObjNamn(p, ref) {
@@ -1268,6 +1269,7 @@ function foObjNamn(p, ref) {
     if (ref.typ === "beslut") return "Beslut " + o.nr;
     if (ref.typ === "atgard") return "Åtgärd Å-" + o.nr;
     if (ref.typ === "inlagg") return "Inlägg av " + (foPersonNamn(p, o.av) || "okänd") + " i projektflödet";
+    if (ref.typ === "risk") return "Risk " + String(o.nr).padStart(3, "0");
     if (ref.typ === "protokoll") return "Protokoll " + ((foForum(p, o.forum) || {}).kort || "") + (o.nr ? " " + o.nr : "") + " " + (o.datum || "");
     return "";
 }

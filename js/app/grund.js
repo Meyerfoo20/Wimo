@@ -14,7 +14,8 @@ const ORSAKSORD = ["Material", "Bemanning", "Föregående ej klart", "Handling",
 
 const ABTEXT = { behovs: "Behöver utföras", planerad: "Planerad", utford: "Utförd" };
 
-const TYPNAMN = { mote: "Möte", produktion: "Produktion", avrop: "Avrop", leverans: "Leverans / viktigt", ue: "UE",
+// "leverans" hette tidigare "Leverans / viktigt" – befintliga poster behåller sin typ och heter nu Leverans.
+const TYPNAMN = { mote: "Möte", produktion: "Produktion", avrop: "Avrop", leverans: "Leverans", viktigt: "Viktigt", besiktning: "Besiktning", ue: "UE",
     franvaro: "Frånvaro", ovrigt: "Övrigt" };
 
 const FRANVARO = ["Sjukdom", "Ledighet", "VAB", "Annat"];

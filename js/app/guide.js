@@ -32,11 +32,11 @@ function snabbPost(dag) {
         '<div class="falt" id="sbTillFalt"><label for="sbTill">Till och med</label><select class="f" id="sbTill">' + tillOptioner(d, "") + '</select></div></div>' +
         '<div id="sbFlera" class="hjalp dold" style="margin:-4px 0 10px"></div>' +
         '<div class="falt"><label for="sbVem">Vem</label><input class="f" id="sbVem" placeholder="Håltagaren"></div>' +
-        '<div class="tva"><div class="falt"><label>Typ</label><div class="snabbtyp" id="sbTyp">' +
+        '<div class="falt"><label>Typ</label><div class="snabbtyp" id="sbTyp">' +
         TYPER.map(t => '<button type="button" data-t="' + t + '"' + (t === "produktion" ? ' class="vald"' : "") + '>' +
-            ({ produktion: "Produktion", mote: "Möte", avrop: "Avrop", leverans: "Leverans", ue: "UE", franvaro: "Frånvaro", ovrigt: "Övrigt" })[t] + '</button>').join("") +
+            ({ produktion: "Produktion", mote: "Möte", avrop: "Avrop", leverans: "Leverans", viktigt: "Viktigt", besiktning: "Besiktning", ue: "UE", franvaro: "Frånvaro", ovrigt: "Övrigt" })[t] + '</button>').join("") +
         '</div></div>' +
-        '<div class="falt" id="sbTidFalt"><label for="sbTid">Klockslag / plats</label><input class="f" id="sbTid" placeholder="Valfritt"></div></div>' +
+        '<div class="falt" id="sbTidFalt"><label for="sbTid">Klockslag / plats</label><input class="f" id="sbTid" placeholder="Valfritt"></div>' +
         '<label class="milstolpeval" id="sbMilFalt"><input type="checkbox" id="sbMil"><span class="milstolpe-ik" aria-hidden="true"></span><span><b>Milstolpe</b><small>Märks med en symbol på tavlan och i Gantt-schemat</small></span></label>' +
         '<div id="sbMote" class="dold"><div class="tva">' +
         '<div class="falt"><label for="sbStart">Börjar</label><input class="f" id="sbStart" type="time"></div>' +

@@ -723,6 +723,7 @@ function foVyAtgarder(yta) {
         const [typ, id] = b.dataset.kalla.split(":");
         if (typ === "fraga") { const f = foFraga(p, id); if (f) foGaTill(f.lage === "klar" ? "klara" : "aktiva", id); }
         if (typ === "beslut") { foGaTill("beslut"); setTimeout(() => foMarkeraRad(id), 30); }
+        if (typ === "risk" && typeof foRiskDialog === "function") { foGaTill("amk"); const r = foRisk(foP, id); if (r) setTimeout(() => { foMarkeraRad(id); foRiskDialog(r); }, 30); }
     }));
     document.getElementById("foAtgExport").addEventListener("click", () => {
         if (foFlik.atg === "privata") return status("Privata uppgifter ingår inte i projektets export.", true);

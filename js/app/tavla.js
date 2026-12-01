@@ -1332,7 +1332,7 @@ function ritaHindermark() {
 // Delar upp korttexten i en liten typetikett och själva namnet.
 // "Avrop · Optimera · gör idag" → etikett "Avrop", namn "Optimera", Gör idag-märke.
 const KORT_ETIKETT = { A: "Avrop", L: "Leverans", S: "Start", K: "Klart", P: "Produktion" };
-const TYP_ETIKETT = { mote: "Möte", produktion: "Produktion", avrop: "Avrop", leverans: "Leverans", ue: "UE", ovrigt: "Övrigt", franvaro: "Frånvaro" };
+const TYP_ETIKETT = { mote: "Möte", produktion: "Produktion", avrop: "Avrop", leverans: "Leverans", viktigt: "Viktigt", besiktning: "Besiktning", ue: "UE", ovrigt: "Övrigt", franvaro: "Frånvaro" };
 function kortRubrik(k, text) {
     let titel = text || "", gorIdag = false;
     if (/ · gör idag$/i.test(titel)) {

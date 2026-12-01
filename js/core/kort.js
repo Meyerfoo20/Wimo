@@ -132,7 +132,7 @@ function kanDupliceras(k) {
     // ett avrop med uppgifter i avropslistan dupliceras inte (det hör till listan)
     if (k.typ === "avrop" && k.avrop)
         return false;
-    return ["mote", "franvaro", "ovrigt", "produktion", "avrop", "leverans", "ue"].indexOf(k.typ) >= 0;
+    return ["mote", "franvaro", "ovrigt", "produktion", "avrop", "leverans", "viktigt", "besiktning", "ue"].indexOf(k.typ) >= 0;
 }
 
 // Bara delen ur Plats / del, t.ex. "Prenadhuset Del 1:2" → "Del 1:2". Ingen del → tom text.
