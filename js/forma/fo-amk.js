@@ -231,7 +231,7 @@ function foAmkDokHtml(p, typ, kan) {
         : foTomt(alla.length ? "Inget här" : "Inga " + T.namn.toLowerCase() + " ännu", alla.length ? "Ändra filtret ovanför." : kan ? "Lägg till vad som ska lämnas ovanför, till exempel en per disciplin inför nästa handlingsleverans." : "Projekteringsledaren lägger upp vad som ska lämnas.");
     if (typ === "amp") {
         const r = (p.risker || []).filter(x => !x.makulerad);
-        h += '<div class="fo-amprisk"><div><b>Riskregistret</b><span>' + r.length + ' risker, varav ' + r.filter(x => x.status === "kvar").length + ' kvarstående. Kvarstående risker ska föras över till BAS-U.</span></div>' +
+        h += '<div class="fo-amprisk"><div><b>Riskregistret</b><span>' + r.length + ' risker (' + r.filter(foRiskArAm).length + ' arbetsmiljörisker, ' + r.filter(foRiskArBf).length + ' byggfelsrisker), varav ' + r.filter(x => x.status === "kvar").length + ' kvarstående. Kvarstående risker ska föras över till BAS-U.</span></div>' +
             '<button type="button" class="navknapp" data-amkflik="risk">Öppna riskregistret</button></div>';
     }
     return h + '</section>';

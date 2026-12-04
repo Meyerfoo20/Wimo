@@ -793,6 +793,30 @@ const FO_OPS = {
         foHist(f, ctx, (pa ? "Markerad för " : "Avmarkerad för ") + fo.namn);
         foLogg(p, ctx, f.id, "Fråga " + f.nr + (pa ? " markerad för " : " avmarkerad för ") + fo.namn);
     },
+    // Särmöte: frågor som tas upp på ett möte men ska hanteras i ett eget forum. Särmötet blir ett
+    // mötesforum under det ursprungliga och frågorna markeras för det (och tas bort ur det gamla, om så valts).
+    sarmote(p, a, ctx) {
+        const fran = foForum(p, a.fran);
+        foKrav(fran, "Mötesforumet finns inte.");
+        const namn = String(a.namn || "").trim();
+        foKrav(namn, "Ange särmötets namn.");
+        const fragor = [...new Set(Array.isArray(a.fragor) ? a.fragor : [])].map(id => foFraga(p, id)).filter(f => f && !f.makulerad);
+        foKrav(fragor.length, "Välj minst en fråga.");
+        const fo = { id: a.id || foId(), aktiv: true, namn: namn.slice(0, 200), kort: String(a.kort || "").trim().toUpperCase().slice(0, 6) || "SÄR",
+            plats: String(a.plats || "").slice(0, 200), tid: a.tid || "", ledare: a.ledare || "", sekreterare: a.sekreterare || a.ledare || "",
+            deltagare: (Array.isArray(a.deltagare) ? a.deltagare : []).filter(id => foPerson(p, id)), forelder: fran.id, valbar: true,
+            nastaMote: a.datum || "", sarmote: { fran: fran.id, tid: ctx.tid, av: ctx.av || "" } };
+        p.forum.push(fo);
+        const flytta = a.flytta !== false;
+        fragor.forEach(f => {
+            f.moten = f.moten.filter(x => x !== fo.id && !(flytta && x === fran.id));
+            f.moten.push(fo.id);
+            f.andrad = ctx.tid;
+            foHist(f, ctx, "Hänvisad från " + fran.namn + " till särmötet " + fo.namn + (fo.nastaMote ? " " + fo.nastaMote : ""));
+        });
+        foLogg(p, ctx, "", "Särmötet " + fo.namn + " skapades från " + fran.namn + " med " + (fragor.length === 1 ? "fråga " : "frågorna ") + fragor.map(f => f.nr).join(", "));
+        return fo;
+    },
     behandlad(p, a, ctx) {
         const f = foFraga(p, a.id), fo = foForum(p, a.forum);
         foKrav(f && fo, "Frågan eller forumet finns inte.");
@@ -1283,7 +1307,7 @@ function foObjText(p, ref) { const o = foObj(p, ref); return o ? o.text : ""; }
 const FO_NY_SAMLING = { nyFraga: "fragor", nyttBeslut: "beslut", nyAtgard: "atgarder", nyttInlagg: "flode" };
 const FO_LASARE_FAR = ["sett", "kvittera", "kvitteraKrav", "kopplaKonto"];
 const FO_BARA_LEDA = ["bjudIn", "aterkallaInbjudan", "ersattPerson", "projektUppgifter", "installning", "sparaDisc", "flyttaDisc", "sparaForetag", "sparaKategori", "flyttaKategori",
-    "taBortKategori", "sparaPerson", "sparaIndelning", "sparaForum", "taBortProtokoll"];
+    "taBortKategori", "sparaPerson", "sparaIndelning", "sparaForum", "taBortProtokoll", "sarmote"];
 function foBehorOp(p, op, ctx) {
     if (!ctx.av) return;
     const x = foPerson(p, ctx.av);

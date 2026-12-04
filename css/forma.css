@@ -1820,3 +1820,19 @@ html[data-tema="mork"] .fo-tpv-yta.per { --mf: color-mix(in srgb, var(--fyll, #f
 .fo-synptrad li > div:first-child span { color: var(--text-muted); font-size: 12px; }
 .fo-synptrad p { margin: 4px 0 0; font-size: 13.5px; white-space: pre-wrap; }
 @media (max-width: 900px) { .fo-amkkorten { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* särmöte (20261204b) */
+.fo-sarkol { width: 34px; text-align: center; padding-right: 0 !important; }
+.fo-sarkol input { width: 16px; height: 16px; accent-color: var(--accent-main); cursor: pointer; }
+.fo-sarmark { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+.fo-sarfragor ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.fo-sarfragor b { display: inline-block; min-width: 28px; font-variant-numeric: tabular-nums; }
+/* risktyp: arbetsmiljö / byggfel */
+.fo-riskslagrad { display: flex; gap: 4px; margin: 3px 0 1px; }
+.fo-riskslag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--border-color); color: var(--text-muted); white-space: nowrap; }
+.fo-riskslag.am { color: var(--ue); border-color: currentColor; }
+.fo-riskslag.bf { color: var(--text-main); border-color: currentColor; }
+/* mejl: ändra text och inställningar */
+.fo-mejlrad { flex-wrap: wrap; }
+.fo-mejlredigera { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
+.fo-mejlredigera textarea { font-family: inherit; font-size: 13px; line-height: 1.45; resize: vertical; }
+.fo-mejlinstrub { margin: 18px 0 2px; font-size: 14px; }

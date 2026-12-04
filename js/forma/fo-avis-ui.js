@@ -298,10 +298,41 @@ function foMarkeraAvisLasta() {
 const FO_AVIS_PERS_STD = { daglig: true, tid: 7, direkt: true, info: false };
 async function foAvisInstDialog() {
     const dir = Object.keys(FO_AVIS_TYPER).filter(k => foP && foAvisRegel(foP, k) === "direkt").map(k => FO_AVIS_TYPER[k].namn);
+    const mi = foMejlInst();
+    const kr = (id, pa, t) => '<label class="fo-kryss"><input type="checkbox" id="' + id + '"' + (pa ? " checked" : "") + '> ' + t + '</label>';
     modal("Aviseringar och mejl", foP ? foP.namn : "", '<p style="margin-top:0">Wimo skickar inga mejl automatiskt. Allt du behöver hantera samlas under klockan och i Min översikt.</p>' +
         '<p>När någon gör en viktig ändring får hen färdigskrivna mejl till de berörda, som skickas från hens eget mejlprogram. Det gäller:</p>' +
         '<ul class="fo-punktlista">' + dir.map(n => '<li>' + esc(n) + '</li>').join("") + '</ul>' +
-        '<p class="hjalp">Projekteringsledaren väljer under Projektinställningar vilka händelser som ska ge färdiga mejl.</p>', [{ txt: "Stäng", primar: true, fn: stangModal }]);
+        '<p class="hjalp">Projekteringsledaren väljer under Projektinställningar vilka händelser som ska ge färdiga mejl.</p>' +
+        '<h4 class="fo-mejlinstrub">Dina färdiga mejl</h4><p class="hjalp" style="margin-top:0">Gäller mejl som du skickar (påminnelser, kvitteringar och andra färdiga mejl), i alla projekt. Bara du påverkas.</p>' +
+        '<div class="falt"><label for="foMiHals">Inledning</label><input class="f" id="foMiHals" value="' + esc(mi.halsning) + '" placeholder="Hej {namn}!"></div>' +
+        '<div class="falt"><label for="foMiAvslut">Avslutning och signatur</label><textarea class="f" id="foMiAvslut" rows="4" placeholder="Hälsningar&#10;{jag}">' + esc(mi.avslut) + '</textarea>' +
+        '<p class="hjalp" style="margin:2px 0 0">{namn} blir mottagarens förnamn och {jag} ditt namn.</p></div>' +
+        kr("foMiText", mi.fragetext, "Ta med frågornas text") + kr("foMiSvar", mi.svarsdatum, "Ta med svarsdatum") + kr("foMiLank", mi.lankar, "Ta med länkar till Forma") +
+        kr("foMiKopia", mi.kopiaMig, "Skicka en kopia till mig själv") + kr("foMiAndra", mi.andraForst, "Visa texten så att jag kan ändra den innan mejlet öppnas"), [
+        { txt: "Återställ", vanster: true, fn: () => { foMejlInstSpara(Object.assign({}, FO_MEJLINST_STD)); stangModal(); status("Mejlen är återställda till standard."); } },
+        { txt: "Avbryt", fn: stangModal },
+        { txt: "Spara", primar: true, fn: () => {
+            const $ = id => document.getElementById(id);
+            foMejlInstSpara({ halsning: $("foMiHals").value.trim().slice(0, 200), avslut: $("foMiAvslut").value.replace(/\s+$/, "").slice(0, 1000),
+                fragetext: $("foMiText").checked, svarsdatum: $("foMiSvar").checked, lankar: $("foMiLank").checked, kopiaMig: $("foMiKopia").checked, andraForst: $("foMiAndra").checked });
+            stangModal(); status("Inställningarna för dina mejl är sparade.");
+        } }]);
+}
+// Personliga inställningar för färdiga mejl. Sparas i webbläsaren och följer kontot via molnet.
+const FO_MEJLINST_STD = { halsning: "Hej {namn}!", avslut: "Hälsningar\n{jag}", fragetext: true, svarsdatum: true, lankar: true, kopiaMig: false, andraForst: false };
+let foMejlInstHamtad = false;
+function foMejlInstNyckel() { const k = foKonto(); return "wimo_forma_mejlinst_" + ((k && (k.uid || k.epost)) || "lokal"); }
+function foMejlInst() {
+    if (!foMejlInstHamtad && foMoln() && window.p4FormaMoln.privatLas) {
+        foMejlInstHamtad = true;
+        window.p4FormaMoln.privatLas().then(d => { if (d && d.inst && d.inst.mejl && typeof d.inst.mejl === "object") foSkrivLs(foMejlInstNyckel(), d.inst.mejl); }).catch(() => { });
+    }
+    return Object.assign({}, FO_MEJLINST_STD, foLasLs(foMejlInstNyckel(), {}));
+}
+function foMejlInstSpara(v) {
+    foSkrivLs(foMejlInstNyckel(), v);
+    if (foMoln() && window.p4FormaMoln.privatSattFalt) window.p4FormaMoln.privatSattFalt({ inst: { mejl: v } }).catch(e => console.warn(e));
 }
 
 /* ---------- Påminn ---------- */
@@ -491,10 +522,11 @@ function foMejlLank(pid, a) {
     const f = a.obj && a.obj.typ === "fraga" ? foFraga(foP, a.obj.id) : (a.fragor && a.fragor.length === 1 ? foFraga(foP, a.fragor[0]) : null);
     return bas + "#forma/p:" + pid + "/" + (f ? (f.lage === "klar" ? "klara" : "aktiva") + "/f" + f.nr : a.typ === "paminnelse" ? "mina" : "oversikt");
 }
-function foMailto(till, amne, text) {
+function foMailto(till, amne, text, kopia) {
     const enc = t => encodeURIComponent(t).replace(/%0A/g, "%0D%0A");
     let body = String(text || "").replace(/\r\n/g, "\n");
-    const bas = "mailto:" + encodeURIComponent(till || "").replace(/%40/g, "@") + "?subject=" + enc(amne || "") + "&body=";
+    const bas = "mailto:" + encodeURIComponent(till || "").replace(/%40/g, "@") + "?subject=" + enc(amne || "") +
+        (kopia && kopia !== till ? "&cc=" + encodeURIComponent(kopia).replace(/%40/g, "@") : "") + "&body=";
     let url = bas + enc(body);
     // för lång: korta texten (frågetexterna står i Forma, länken finns kvar sist)
     while (url.length > FO_MAILTO_MAX && body.length > 200) {
@@ -514,29 +546,50 @@ function foMejlTill(p, pid, avis) {
     const amne = (avis.every(a => a.typ === avis[0].typ) ? rubrik : "Från Wimo Forma") + (fragor.length === 1 ? " – fråga " + fragor[0].nr : fragor.length > 1 ? " – " + fragor.length + " frågor" : "") + " · " + p.namn;
     const bas = location.origin + location.pathname + "#forma/p:" + foPid;
     const meddelanden = [...new Set(avis.map(a => a.meddelande).filter(Boolean))];
-    const rader = ["Hej " + (x.fornamn || foPersonNamn(p, pid) || "") + "!", ""];
+    const mi = foMejlInst(), mittNamn = foPersonNamn(p, jag) || "";
+    const fyll = t => String(t || "").replace(/\{namn\}/g, x.fornamn || foPersonNamn(p, pid) || "").replace(/\{jag\}/g, mittNamn);
+    const rader = mi.halsning ? [fyll(mi.halsning), ""] : [];
     avis.forEach(a => { const t = a.meddelande && a.text.endsWith(" – " + a.meddelande) ? a.text.slice(0, -(" – " + a.meddelande).length) : a.text; if (!rader.includes(t)) rader.push(t); });
     if (meddelanden.length) rader.push("", meddelanden.join("\n"));
     if (fragor.length) {
         rader.push("");
-        fragor.forEach(f => rader.push("Fråga " + f.nr + ": " + f.text.replace(/\s+/g, " ").slice(0, 220) + (f.svarSenast ? "\nSvar senast " + foDatumKort(f.svarSenast) + " (v. " + foVecka(f.svarSenast) + ")" : "") + "\n" + bas + "/" + (f.lage === "klar" ? "klara" : "aktiva") + "/f" + f.nr, ""));
-    } else rader.push("", foMejlLank(foPid, avis[0]), "");
-    rader.push("Hälsningar", foPersonNamn(p, jag) || "", "", "Projekt " + p.namn + " i Wimo Forma");
+        fragor.forEach(f => rader.push("Fråga " + f.nr + (mi.fragetext ? ": " + f.text.replace(/\s+/g, " ").slice(0, 220) : "") +
+            (mi.svarsdatum && f.svarSenast ? "\nSvar senast " + foDatumKort(f.svarSenast) + " (v. " + foVecka(f.svarSenast) + ")" : "") +
+            (mi.lankar ? "\n" + bas + "/" + (f.lage === "klar" ? "klara" : "aktiva") + "/f" + f.nr : ""), ""));
+    } else rader.push("", mi.lankar ? foMejlLank(foPid, avis[0]) : "", "");
+    if (mi.avslut) rader.push(fyll(mi.avslut));
+    rader.push("", "Projekt " + p.namn + " i Wimo Forma");
     return { pid, namn: foPersonNamn(p, pid) || "–", epost: (x.epost || "").trim(), amne: amne.slice(0, 180), text: rader.join("\n").replace(/\n{3,}/g, "\n\n") };
 }
 // Visar färdiga mejl: en rad per person med Öppna mejl och Kopiera text.
 function foMejlDialog(rubrik, mejl, fot) {
     if (!mejl.length) return;
     const med = mejl.filter(m => m.epost), utan = mejl.filter(m => !m.epost);
+    const mi = foMejlInst(), k = foKonto(), kopia = mi.kopiaMig && k && k.epost ? String(k.epost).toLowerCase() : "";
+    const lank = m => foMailto(m.epost, m.amne, m.text, kopia);
+    const redigera = m => '<div class="fo-mejlredigera' + (mi.andraForst ? "" : " dold") + '"><input class="f" data-mejlamne value="' + esc(m.amne) + '" aria-label="Ämne">' +
+        '<textarea class="f" data-mejltext rows="' + Math.min(14, m.text.split("\n").length + 1) + '" aria-label="Text">' + esc(m.text) + '</textarea></div>';
     const rad = (m, i) => '<li class="fo-mejlrad" data-mejl="' + i + '"><div class="fo-mejlvem"><b>' + esc(m.namn) + '</b><small>' + (m.epost ? esc(m.epost) : '<span class="fo-tagg t-sen">Saknar e-post</span>') + '</small></div>' +
-        '<div class="fo-mejlknappar">' + (m.epost ? '<a class="mknapp' + (med.length === 1 ? " primar" : "") + '" href="' + esc(foMailto(m.epost, m.amne, m.text)) + '" data-mejloppna="' + i + '">Öppna mejl</a>' : "") +
-        '<button type="button" class="mknapp" data-mejlkopiera="' + i + '">Kopiera text</button></div></li>';
+        '<div class="fo-mejlknappar">' + (m.epost ? '<a class="mknapp' + (med.length === 1 ? " primar" : "") + '" href="' + esc(lank(m)) + '" data-mejloppna="' + i + '">Öppna mejl</a>' : "") +
+        '<button type="button" class="mknapp" data-mejlandra="' + i + '" aria-expanded="' + !!mi.andraForst + '">Ändra text</button>' +
+        '<button type="button" class="mknapp" data-mejlkopiera="' + i + '">Kopiera text</button></div>' + redigera(m) + '</li>';
     modal(rubrik, med.length === 1 && !utan.length ? "Mejlet är färdigskrivet. Öppna det och tryck Skicka i ditt mejlprogram." : "Ett färdigskrivet mejl per person. Öppna dem ett i taget och tryck Skicka i ditt mejlprogram.",
         '<ul class="fo-mejllista">' + mejl.map(rad).join("") + '</ul>' +
         (utan.length ? '<p class="hjalp">' + esc(utan.map(m => m.namn).join(", ")) + (utan.length === 1 ? " saknar" : " saknar") + ' e-post under Projektmedlemmar. Kopiera texten och skicka den på annat sätt, eller lägg till e-post.</p>' : "") +
-        '<p class="hjalp">' + esc(fot === undefined ? "Aviseringen finns också i Forma under klockan, även om mejlet inte skickas." : fot) + '</p>',
-        [{ txt: "Klar", primar: med.length !== 1, fn: stangModal }]);
+        '<p class="hjalp">' + esc(fot === undefined ? "Aviseringen finns också i Forma under klockan, även om mejlet inte skickas." : fot) + (kopia ? " En kopia skickas till dig." : "") + '</p>',
+        [{ txt: "Mejlinställningar", vanster: true, fn: () => { stangModal(); foAvisInstDialog(); } }, { txt: "Klar", primar: med.length !== 1, fn: stangModal }]);
     const ov = document.getElementById("overlay");
+    // ändrad text gäller bara det här mejlet
+    ov.querySelectorAll(".fo-mejlrad").forEach(li => {
+        const m = mejl[+li.dataset.mejl], a = li.querySelector("[data-mejloppna]");
+        const uppd = () => { m.amne = li.querySelector("[data-mejlamne]").value; m.text = li.querySelector("[data-mejltext]").value; if (a) a.href = lank(m); };
+        li.querySelectorAll("[data-mejlamne], [data-mejltext]").forEach(el => el.addEventListener("input", uppd));
+    });
+    ov.querySelectorAll("[data-mejlandra]").forEach(b => b.addEventListener("click", () => {
+        const r = b.closest(".fo-mejlrad").querySelector(".fo-mejlredigera"), visa = r.classList.contains("dold");
+        r.classList.toggle("dold", !visa); b.setAttribute("aria-expanded", visa);
+        if (visa) r.querySelector("[data-mejltext]").focus();
+    }));
     ov.querySelectorAll("[data-mejloppna]").forEach(a => a.addEventListener("click", () => {
         const li = a.closest(".fo-mejlrad"); li.classList.add("oppnad");
         a.textContent = "Öppnat ✓"; a.classList.remove("primar");

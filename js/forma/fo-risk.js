@@ -4,7 +4,7 @@
    bruksskedet. Risker skapas fritt eller hämtas från riskbanken, bedöms i en
    riskmatris (sannolikhet × konsekvens) och följs till "Projekterad bort" eller
    "Kvarstående". Inget raderas: en borttagen risk finns kvar med historik.
-   Data: p.risker = [{ id, nr, text, disc, disciplinerFler, omrade, losning, s, k,
+   Data: p.risker = [{ id, nr, text, disc, disciplinerFler, omrade, slag, losning, s, k,
    status, ansvarig, plats, bank, bilagor, kopplingar, hist, makulerad }]
    ====================================================================== */
 
@@ -15,6 +15,13 @@ const FO_RISK_STATUS = {
     kvar: { namn: "Kvarstående", kl: "kvar" }
 };
 const FO_RISK_OMRADE = { bygg: "Byggskede", bruk: "Bruksskede", bada: "Båda" };
+// Bedömning av risktyp: arbetsmiljörisk, byggfelsrisk eller båda ("" = inte bedömd, t.ex. äldre risker)
+const FO_RISK_SLAG = { am: "Arbetsmiljörisk", bf: "Byggfelsrisk", bada: "Arbetsmiljö- och byggfelsrisk" };
+const foRiskArAm = (r) => r.slag === "am" || r.slag === "bada";
+const foRiskArBf = (r) => r.slag === "bf" || r.slag === "bada";
+function foRiskSlagChips(r) {
+    return (foRiskArAm(r) ? '<span class="fo-riskslag am">Arbetsmiljö</span>' : "") + (foRiskArBf(r) ? '<span class="fo-riskslag bf">Byggfel</span>' : "");
+}
 // riskvärde = sannolikhet × konsekvens (1–25)
 function foRiskVarde(r) { return r && r.s && r.k ? r.s * r.k : 0; }
 function foRiskNiva(v) { return !v ? null : v <= 5 ? { namn: "Låg", kl: "lag" } : v <= 12 ? { namn: "Medel", kl: "medel" } : { namn: "Hög", kl: "hog" }; }
@@ -100,6 +107,7 @@ function foRiskRensa(p, a) {
     if (a.disc !== undefined) ut.disc = a.disc && foDisc(p, a.disc) ? a.disc : "";
     if (a.disciplinerFler !== undefined) ut.disciplinerFler = (Array.isArray(a.disciplinerFler) ? a.disciplinerFler : []).filter(d => foDisc(p, d));
     if (a.omrade !== undefined) ut.omrade = FO_RISK_OMRADE[a.omrade] ? a.omrade : "";
+    if (a.slag !== undefined) ut.slag = FO_RISK_SLAG[a.slag] ? a.slag : "";
     if (a.s !== undefined) ut.s = +a.s >= 1 && +a.s <= 5 ? +a.s : null;
     if (a.k !== undefined) ut.k = +a.k >= 1 && +a.k <= 5 ? +a.k : null;
     if (a.status !== undefined && FO_RISK_STATUS[a.status]) ut.status = a.status;
@@ -112,7 +120,7 @@ Object.assign(FO_OPS, {
         foKrav(v.text, "Beskriv risken.");
         const l = foRisker(p);
         p.seq.risk = Math.max(p.seq.risk || 0, l.reduce((m, x) => Math.max(m, x.nr), 0)) + 1;
-        const x = Object.assign({ id: a.id || foId(), nr: p.seq.risk, text: "", disc: "", disciplinerFler: [], omrade: "", losning: "", s: null, k: null, status: "identifierad",
+        const x = Object.assign({ id: a.id || foId(), nr: p.seq.risk, text: "", disc: "", disciplinerFler: [], omrade: "", slag: "", losning: "", s: null, k: null, status: "identifierad",
             ansvarig: null, plats: "", bank: typeof a.bank === "string" ? a.bank.slice(0, 40) : "", bilagor: [], kopplingar: [], hist: [], makulerad: null,
             skapad: ctx.tid, andrad: ctx.tid, av: ctx.av }, v);
         x.bilagor = Array.isArray(a.bilagor) ? a.bilagor.slice(0, 20) : [];
@@ -127,13 +135,14 @@ Object.assign(FO_OPS, {
         foKrav(!r.makulerad, "Risken är borttagen. Återställ den först.");
         const v = foRiskRensa(p, a), andr = [];
         if (v.text === "") throw new Error("Beskriv risken.");
-        const namn = { text: "Beskrivningen", losning: "Lösningen", plats: "Plats", omrade: "Riskområde", disc: "Berörd disciplin", disciplinerFler: "Fler discipliner", ansvarig: "Ansvarig" };
+        const namn = { text: "Beskrivningen", losning: "Lösningen", plats: "Plats", omrade: "Riskområde", slag: "Risktyp", disc: "Berörd disciplin", disciplinerFler: "Fler discipliner", ansvarig: "Ansvarig" };
         Object.keys(v).forEach(k => {
             if (JSON.stringify(v[k]) === JSON.stringify(r[k] === undefined ? null : r[k])) return;
             if (k === "status") andr.push("Status: " + FO_RISK_STATUS[v.status].namn);
             else if (k === "s" || k === "k") { if (!andr.some(t => t.startsWith("Riskbedömning"))) andr.push("Riskbedömning"); }
             else if (k === "disc") andr.push("Berörd disciplin: " + (foDiscText(p, v.disc) || "–"));
             else if (k === "omrade") andr.push("Riskområde: " + (FO_RISK_OMRADE[v.omrade] || "–"));
+            else if (k === "slag") andr.push("Risktyp: " + (FO_RISK_SLAG[v.slag] || "ej bedömd"));
             else if (k === "ansvarig") andr.push("Ansvarig: " + (foPartText(p, v.ansvarig) || "–"));
             else andr.push(namn[k] + " ändrades");
             r[k] = v[k];
@@ -171,7 +180,7 @@ Object.assign(FO_OPS, {
 });
 
 /* ---------- vyn ---------- */
-let foRiskFilter = { q: "", status: "", disc: "", omrade: "", niva: "", borttagna: false };
+let foRiskFilter = { q: "", status: "", disc: "", omrade: "", slag: "", niva: "", borttagna: false };
 function foVyRisk(yta) {
     const p = foP, jag = foJagId(), kan = foKanSkriva(p, jag), l = foRisker(p), f = foRiskFilter;
     if (!l.some(r => r.makulerad)) f.borttagna = false;
@@ -179,19 +188,21 @@ function foVyRisk(yta) {
     const antal = k => aktiva.filter(r => r.status === k).length;
     const sok = foNormal(f.q || "");
     const lista = l.filter(r => (f.borttagna ? !!r.makulerad : !r.makulerad) && (!f.status || r.status === f.status) && (!f.disc || foRiskDiscer(r).includes(f.disc)) &&
-        (!f.omrade || r.omrade === f.omrade || (f.omrade !== "bada" && r.omrade === "bada")) && (!f.niva || (foRiskNiva(foRiskVarde(r)) || { kl: "ingen" }).kl === f.niva) &&
+        (!f.omrade || r.omrade === f.omrade || (f.omrade !== "bada" && r.omrade === "bada")) &&
+        (!f.slag || (f.slag === "am" ? foRiskArAm(r) : f.slag === "bf" ? foRiskArBf(r) : !r.slag)) && (!f.niva || (foRiskNiva(foRiskVarde(r)) || { kl: "ingen" }).kl === f.niva) &&
         (!sok || foNormal([foRiskNr(r), r.text, r.losning, r.plats, foRiskDiscer(r).map(d => foDiscText(p, d)).join(" ")].join(" ")).includes(sok)))
         .sort((a, b) => b.nr - a.nr);
     const kort = (k, n, tal, kl) => '<button type="button" class="fo-riskkort ' + kl + (f.status === k ? " vald" : "") + '" data-riskstat="' + k + '" aria-pressed="' + (f.status === k) + '"><b>' + tal + '</b><span>' + n + '</span></button>';
     const disc = p.discipliner.filter(d => d.aktiv).sort((a, b) => a.ordning - b.ordning);
-    const filtrerat = f.status || f.disc || f.omrade || f.niva || f.q || f.borttagna;
+    const filtrerat = f.status || f.disc || f.omrade || f.slag || f.niva || f.q || f.borttagna;
     let html = foTopp("Arbetsmiljö & kvalitet", '<button class="navknapp" type="button" id="foRiskBankKnapp">Riskbank</button><button class="navknapp" type="button" id="foRiskExport">Exportera</button>' +
         (kan ? '<button class="p4-btn p4-btn-primar" type="button" id="foRiskNy">+ Ny risk</button>' : ""));
-    html += '<section class="fo-risk"><div class="fo-riskrub"><h2>Riskregister</h2><p class="hjalp">Projektets gemensamma register över arbetsmiljörisker i bygg- och bruksskedet. Alla i projektgruppen kan registrera och följa upp risker.</p></div>' +
+    html += '<section class="fo-risk"><div class="fo-riskrub"><h2>Riskregister</h2><p class="hjalp">Projektets gemensamma register över arbetsmiljö- och byggfelsrisker i bygg- och bruksskedet. Alla i projektgruppen kan registrera och följa upp risker.</p></div>' +
         '<div class="fo-riskkorten">' + kort("", "Identifierade risker", aktiva.length, "alla") + kort("bort", "Projekterade bort", antal("bort"), "bort") + kort("utredning", "Under utredning", antal("utredning"), "utred") + kort("kvar", "Kvarstående risker", antal("kvar"), "kvar") + '</div>' +
         '<div class="fo-riskfilter"><label class="fo-risksok"><span class="sr">Sök risk</span><input class="f" id="foRiskSok" type="search" placeholder="Sök risk …" value="' + esc(f.q || "") + '" data-behall></label>' +
         '<select class="f" id="foRiskDisc" aria-label="Disciplin"><option value="">Alla discipliner</option>' + disc.map(d => '<option value="' + d.id + '"' + (f.disc === d.id ? " selected" : "") + '>' + esc(d.kod + " " + d.namn) + '</option>').join("") + '</select>' +
         '<select class="f" id="foRiskOmr" aria-label="Riskområde"><option value="">Bygg- och bruksskede</option>' + Object.keys(FO_RISK_OMRADE).map(k => '<option value="' + k + '"' + (f.omrade === k ? " selected" : "") + '>' + FO_RISK_OMRADE[k] + '</option>').join("") + '</select>' +
+        '<select class="f" id="foRiskSlag" aria-label="Risktyp"><option value="">Alla risktyper</option><option value="am"' + (f.slag === "am" ? " selected" : "") + '>Arbetsmiljörisker</option><option value="bf"' + (f.slag === "bf" ? " selected" : "") + '>Byggfelsrisker</option><option value="ej"' + (f.slag === "ej" ? " selected" : "") + '>Ej bedömd typ</option></select>' +
         '<select class="f" id="foRiskNiva" aria-label="Risknivå"><option value="">Alla risknivåer</option><option value="hog"' + (f.niva === "hog" ? " selected" : "") + '>Hög</option><option value="medel"' + (f.niva === "medel" ? " selected" : "") + '>Medel</option><option value="lag"' + (f.niva === "lag" ? " selected" : "") + '>Låg</option><option value="ingen"' + (f.niva === "ingen" ? " selected" : "") + '>Ej bedömd</option></select>' +
         (filtrerat ? '<button type="button" class="p4d-lank" id="foRiskRensa">Rensa filter</button>' : "") + '</div>';
     html += lista.length ? '<div class="fo-tabellram"><table class="lista fo-tabell fo-risktabell"><thead><tr><th class="fo-nrkol">Nr</th><th>Risk</th><th>Nivå</th><th>Ansvar</th><th>Status</th><th class="fo-snabbkol"><span class="sr">Ändra</span></th></tr></thead><tbody>' +
@@ -199,7 +210,7 @@ function foVyRisk(yta) {
             const v = foRiskVarde(r), n = foRiskNiva(v), st = FO_RISK_STATUS[r.status] || FO_RISK_STATUS.identifierad;
             const ansv = foRiskDiscer(r).map(d => foDiscChip(p, d)).join(" ");
             return '<tr data-rad="' + r.id + '" class="fo-riskrad' + (r.makulerad ? " utford" : "") + '" tabindex="0"><td class="fo-nrkol">' + foRiskNr(r) + '</td>' +
-                '<td><span class="fo-fragetext">' + esc(r.text) + '</span><small>' + [FO_RISK_OMRADE[r.omrade], r.plats].filter(Boolean).map(esc).join(" · ") +
+                '<td><span class="fo-fragetext">' + esc(r.text) + '</span>' + (r.slag ? '<span class="fo-riskslagrad">' + foRiskSlagChips(r) + '</span>' : "") + '<small>' + [FO_RISK_OMRADE[r.omrade], r.plats].filter(Boolean).map(esc).join(" · ") +
                 (r.losning ? (r.omrade || r.plats ? " · " : "") + "Lösning: " + esc(r.losning.slice(0, 120)) + (r.losning.length > 120 ? " …" : "") : "") +
                 ((r.bilagor || []).length ? ' · <span class="fo-gemtal"><i class="fo-gem" aria-hidden="true"></i>' + r.bilagor.length + '</span>' : "") + '</small>' +
                 (r.makulerad ? '<small>Borttagen: ' + esc(r.makulerad.orsak) + '</small>' : "") + '</td>' +
@@ -216,9 +227,10 @@ function foVyRisk(yta) {
     yta.querySelectorAll("[data-riskstat]").forEach(b => b.addEventListener("click", () => { f.status = f.status === b.dataset.riskstat ? "" : b.dataset.riskstat; foRita(); }));
     g("foRiskDisc", el => { f.disc = el.value; foRita(); }, "change");
     g("foRiskOmr", el => { f.omrade = el.value; foRita(); }, "change");
+    g("foRiskSlag", el => { f.slag = el.value; foRita(); }, "change");
     g("foRiskNiva", el => { f.niva = el.value; foRita(); }, "change");
     g("foRiskBorttagna", el => { f.borttagna = el.checked; foRita(); }, "change");
-    g("foRiskRensa", () => { foRiskFilter = { q: "", status: "", disc: "", omrade: "", niva: "", borttagna: false }; foRita(); });
+    g("foRiskRensa", () => { foRiskFilter = { q: "", status: "", disc: "", omrade: "", slag: "", niva: "", borttagna: false }; foRita(); });
     const s = document.getElementById("foRiskSok");
     if (s) { let t = 0; s.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { f.q = s.value; const pos = s.selectionStart; foRita(); const n = document.getElementById("foRiskSok"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } } }, 180); }); }
     g("foRiskNy", () => foRiskDialog(null));
@@ -231,8 +243,8 @@ function foVyRisk(yta) {
     });
     g("foRiskExport", () => {
         const rad = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-        const csv = "﻿" + ["Nr", "Risk", "Riskområde", "Berörd disciplin", "Fler discipliner", "Plats", "Sannolikhet", "Konsekvens", "Riskvärde", "Nivå", "Föreslagen lösning", "Ansvarig", "Status", "Registrerad", "Av"].map(rad).join(";") + "\r\n" +
-            lista.map(r => { const v = foRiskVarde(r); return [foRiskNr(r), r.text, FO_RISK_OMRADE[r.omrade] || "", foDiscText(p, r.disc), (r.disciplinerFler || []).map(d => foDiscText(p, d)).join(", "), r.plats, r.s || "", r.k || "", v || "",
+        const csv = "﻿" + ["Nr", "Risk", "Risktyp", "Riskområde", "Berörd disciplin", "Fler discipliner", "Plats", "Sannolikhet", "Konsekvens", "Riskvärde", "Nivå", "Föreslagen lösning", "Ansvarig", "Status", "Registrerad", "Av"].map(rad).join(";") + "\r\n" +
+            lista.map(r => { const v = foRiskVarde(r); return [foRiskNr(r), r.text, FO_RISK_SLAG[r.slag] || "", FO_RISK_OMRADE[r.omrade] || "", foDiscText(p, r.disc), (r.disciplinerFler || []).map(d => foDiscText(p, d)).join(", "), r.plats, r.s || "", r.k || "", v || "",
                 v ? foRiskNiva(v).namn : "", r.losning, foPartText(p, r.ansvarig), r.makulerad ? "Borttagen" : (FO_RISK_STATUS[r.status] || {}).namn, foDag(r.skapad), foPersonNamn(p, r.av)].map(rad).join(";"); }).join("\r\n");
         foLaddaNer(foFilnamn(p.namn) + "-riskregister-" + foIdag() + ".csv", csv, "text/csv;charset=utf-8");
     });
@@ -256,7 +268,7 @@ function foRiskMatrisHtml(s, k, las) {
 /* ---------- ny risk / visa och ändra ---------- */
 function foRiskDialog(r, mall) {
     const p = foP, jag = foJagId(), ny = !r, kan = foKanSkriva(p, jag) && !(r && r.makulerad);
-    const v = r ? JSON.parse(JSON.stringify(r)) : Object.assign({ text: "", disc: "", disciplinerFler: [], omrade: "", losning: "", s: null, k: null, status: "identifierad", ansvarig: null, plats: "", bilagor: [], kopplingar: [], bank: "" }, mall || {});
+    const v = r ? JSON.parse(JSON.stringify(r)) : Object.assign({ text: "", disc: "", disciplinerFler: [], omrade: "", slag: "", losning: "", s: null, k: null, status: "identifierad", ansvarig: null, plats: "", bilagor: [], kopplingar: [], bank: "" }, mall || {});
     let nyaBilagor = [], nyaKopplingar = [];
     const disc = p.discipliner.filter(d => d.aktiv || d.id === v.disc).sort((a, b) => a.ordning - b.ordning);
     const dis = kan ? "" : " disabled";
@@ -273,6 +285,10 @@ function foRiskDialog(r, mall) {
         (r && r.makulerad ? '<div class="notis">Risken är borttagen: ' + esc(r.makulerad.orsak) + ' (' + esc(foPersonNamn(p, r.makulerad.av)) + ' ' + foNarText(r.makulerad.tid) + ')</div>' : "") +
         '<div class="falt"><label for="foRdText">Beskriv risken</label><textarea class="f" id="foRdText" rows="2" placeholder="Till exempel: Otillräckligt serviceutrymme framför ventilationsaggregat."' + dis + '>' + esc(v.text) + '</textarea></div>' +
         '<div class="falt"><label for="foRdDisc">Berörd disciplin</label><select class="f" id="foRdDisc"' + dis + '><option value="">Välj disciplin …</option>' + disc.map(d => '<option value="' + d.id + '"' + (v.disc === d.id ? " selected" : "") + '>' + esc(d.kod + " – " + d.namn) + '</option>').join("") + '</select></div>' +
+        '<div class="falt"><label>Bedömning</label><div class="fo-riskomr" aria-label="Risktyp">' +
+            '<label class="fo-kryss"><input type="checkbox" id="foRdAm"' + (foRiskArAm(v) ? " checked" : "") + dis + '> Arbetsmiljörisk</label>' +
+            '<label class="fo-kryss"><input type="checkbox" id="foRdBf"' + (foRiskArBf(v) ? " checked" : "") + dis + '> Byggfelsrisk</label></div>' +
+            '<p class="hjalp" style="margin:2px 0 0">Kryssa i båda om risken är både en arbetsmiljörisk och en byggfelsrisk.</p></div>' +
         '<div class="falt"><label>Riskområde</label><div class="fo-riskomr" role="radiogroup" aria-label="Riskområde">' + Object.keys(FO_RISK_OMRADE).map(k => '<label class="fo-kryss"><input type="radio" name="foRdOmr" value="' + k + '"' + (v.omrade === k ? " checked" : "") + dis + '> ' + FO_RISK_OMRADE[k] + '</label>').join("") + '</div></div>' +
         '<div class="falt"><label for="foRdLosning">Föreslagen lösning eller åtgärd</label><textarea class="f" id="foRdLosning" rows="2" placeholder="Kan kompletteras senare …"' + dis + '>' + esc(v.losning) + '</textarea></div>' +
         (!ny ? '<div class="falt"><label for="foRdStatus">Status</label><select class="f" id="foRdStatus"' + dis + '>' + Object.keys(FO_RISK_STATUS).map(k => '<option value="' + k + '"' + (v.status === k ? " selected" : "") + '>' + FO_RISK_STATUS[k].namn + '</option>').join("") + '</select></div>' : "") +
@@ -297,6 +313,7 @@ function foRiskDialog(r, mall) {
     if (kan) knappar.push({ txt: ny ? "Lägg till risk" : "Spara", primar: true, fn: () => {
         const $ = id => document.getElementById(id);
         const data = { text: $("foRdText").value, disc: $("foRdDisc").value, omrade: (document.querySelector('input[name="foRdOmr"]:checked') || {}).value || "", losning: $("foRdLosning").value,
+            slag: $("foRdAm").checked && $("foRdBf").checked ? "bada" : $("foRdAm").checked ? "am" : $("foRdBf").checked ? "bf" : "",
             s: $("foRdS").value ? +$("foRdS").value : null, k: $("foRdK").value ? +$("foRdK").value : null, ansvarig: foPartFran($("foRdAnsv").value), plats: $("foRdPlats").value,
             disciplinerFler: [...document.querySelectorAll('.fo-valchips[data-val="rdfler"] .fo-valchip.pa')].map(b => b.dataset.id).filter(d => d !== $("foRdDisc").value) };
         if ($("foRdStatus")) data.status = $("foRdStatus").value;

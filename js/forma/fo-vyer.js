@@ -406,7 +406,7 @@ function foVyMoten(yta) {
     const barn = id => allaF.filter(x => x.forelder === id).sort((a, c) => a.namn.localeCompare(c.namn, "sv"));
     const rot = allaF.filter(x => !x.forelder || !allaF.some(y => y.id === x.forelder)).sort((a, c) => a.namn.localeCompare(c.namn, "sv"));
     const nod = (x, d) => '<li><button type="button" class="fo-mapp' + (x.id === fo.id ? " vald" : "") + '" data-forumflik="' + x.id + '" style="padding-left:' + (8 + d * 14) + 'px">' +
-        '<span class="fo-mappik" aria-hidden="true">' + (x.valbar !== false ? "◆" : "▸") + '</span>' + esc(x.namn) +
+        '<span class="fo-mappik" aria-hidden="true">' + (x.valbar !== false ? "◆" : "▸") + '</span>' + esc(x.namn) + (x.sarmote ? ' <small class="fo-sarmark">särmöte</small>' : "") +
         (x.valbar !== false ? ' <span class="antal">' + p.fragor.filter(f => !f.makulerad && f.moten.includes(x.id)).length + '</span>' : "") + '</button>' +
         (barn(x.id).length ? '<ul>' + barn(x.id).map(y => nod(y, d + 1)).join("") + '</ul>' : "") + '</li>';
     let html = foTopp("Möten & protokoll", (valbar ? '<button class="navknapp" type="button" id="foStorskarm" title="Mötesvy för skärmdelning eller storbildsskärm">Mötesvy</button>' +
@@ -435,9 +435,13 @@ function foVyMoten(yta) {
             '<div><span class="fo-etikett">Tid och plats</span><b>' + esc([fo.tid ? "kl " + fo.tid : "", fo.plats].filter(Boolean).join(" · ") || "–") + '</b></div>' +
             '<div><span class="fo-etikett">Mötesledare</span><b>' + esc(foPersonNamn(p, fo.ledare) || "–") + '</b></div>' +
             '<div><span class="fo-etikett">Protokollförare</span><b>' + esc(foPersonNamn(p, fo.sekreterare) || "–") + '</b></div></div></div>';
+        if (foSarValda.forum !== fo.id) foSarValda = { forum: fo.id, ids: new Set() };
+        foSarValda.ids.forEach(id => { if (!urval.some(f => f.id === id)) foSarValda.ids.delete(id); });
+        if (fo.sarmote) html += '<p class="hjalp fo-ingress">Särmöte från ' + esc((foForum(p, fo.sarmote.fran) || {}).namn || "ett möte") + ', skapat ' + foNarText(fo.sarmote.tid) + (fo.sarmote.av ? " av " + esc(foPersonNamn(p, fo.sarmote.av)) : "") + '.</p>';
         html += '<h3 class="fo-blockrub">Tekniska frågor <span class="antal">' + urval.length + '</span>' +
-            (kanLeda ? ' <button type="button" class="mknapp fo-hoger" id="foArkMote" title="Lås en ögonblicksbild av frågorna som behandlades på mötet">Arkivera mötets tekniska frågor</button>' : "") + '</h3>';
-        html += urval.length ? foMotesTabell(urval, fo, kan, true) : foTomt("Inga frågor markerade för " + fo.namn,
+            (kanLeda && urval.length ? ' <button type="button" class="mknapp fo-hoger" id="foSarmote"' + (foSarValda.ids.size ? "" : " disabled") + ' title="Kryssa i frågor som ska hanteras på ett eget möte">Skapa särmöte' + (foSarValda.ids.size ? " (" + foSarValda.ids.size + ")" : "") + '</button>' : "") +
+            (kanLeda ? ' <button type="button" class="mknapp' + (urval.length ? "" : " fo-hoger") + '" id="foArkMote" title="Lås en ögonblicksbild av frågorna som behandlades på mötet">Arkivera mötets tekniska frågor</button>' : "") + '</h3>';
+        html += urval.length ? foMotesTabell(urval, fo, kan, true, kanLeda) : foTomt("Inga frågor markerade för " + fo.namn,
             "Markera en fråga med <b>+ Möte</b> i frågelistan. Även besvarade och klara frågor kan tas upp. Frågor som inte markeras som behandlade följer med till nästa möte.");
         if (forslag.length) html += '<h3 class="fo-blockrub">Förslag <span class="antal">' + forslag.length + '</span></h3><p class="hjalp fo-ingress">Frågor med okvitterad revision, ofullständigt eller försenat svar.</p>' +
             foMotesTabell(forslag, fo, kan, false);
@@ -476,8 +480,17 @@ function foVyMoten(yta) {
     yta.querySelectorAll("[data-prot]").forEach(b => b.addEventListener("click", () => foProtokollDialog((p.protokoll || []).find(x => x.id === b.dataset.prot), fo)));
     yta.querySelectorAll("[data-protfiler]").forEach(el => { const x = (p.protokoll || []).find(y => y.id === el.dataset.protfiler); if (x) foKopplaBilagor(el, x.bilagor || []); });
     yta.querySelectorAll("[data-visarap]").forEach(b => b.addEventListener("click", () => { const r = p.rapporter.find(x => x.id === b.dataset.visarap); if (r && typeof foRapVisa === "function") foRapVisa(r, kanLeda); }));
+    yta.querySelectorAll("[data-sarval]").forEach(c => c.addEventListener("change", () => {
+        if (c.checked) foSarValda.ids.add(c.dataset.sarval); else foSarValda.ids.delete(c.dataset.sarval);
+        const b = document.getElementById("foSarmote"), n = foSarValda.ids.size;
+        if (b) { b.disabled = !n; b.textContent = "Skapa särmöte" + (n ? " (" + n + ")" : ""); }
+        const alla = document.getElementById("foSarAlla"); if (alla) alla.checked = n && yta.querySelectorAll("[data-sarval]:not(:checked)").length === 0;
+    }));
+    const sarAlla = document.getElementById("foSarAlla");
+    if (sarAlla) sarAlla.addEventListener("change", () => yta.querySelectorAll("[data-sarval]").forEach(c => { if (c.checked !== sarAlla.checked) { c.checked = sarAlla.checked; c.dispatchEvent(new Event("change")); } }));
+    const sarB = document.getElementById("foSarmote"); if (sarB) sarB.addEventListener("click", () => foSarmoteDialog(fo, [...foSarValda.ids]));
     yta.querySelectorAll("li[data-fraga], tr[data-fraga]").forEach(el => el.addEventListener("click", (e) => {
-        if (e.target.closest("button")) return;
+        if (e.target.closest("button, input, label, .fo-sarkol")) return;
         foFragaOppen = el.dataset.fraga; foSattAdress(); foRita();
     }));
     yta.querySelectorAll("[data-behandlad]").forEach(b => b.addEventListener("click", () => {
@@ -489,6 +502,41 @@ function foVyMoten(yta) {
     yta.querySelectorAll("[data-ururval]").forEach(b => b.addEventListener("click", () => foGor("motesmarkering", { id: b.dataset.ururval, forum: fo.id, pa: false })));
 }
 let foMotesDag = "";
+// Skapa särmöte av de ikryssade frågorna.
+function foSarmoteDialog(fo, ids) {
+    const p = foP, fragor = ids.map(id => foFraga(p, id)).filter(Boolean).sort((a, b) => a.nr - b.nr);
+    if (!fragor.length) return status("Kryssa i minst en fråga.", true);
+    const forslag = "Särmöte – " + (fragor.length === 1 ? fragor[0].text.replace(/\s+/g, " ").slice(0, 50).replace(/\s+\S*$/, "") : fo.namn);
+    const pers = p.personer.filter(x => x.aktiv).sort((a, b) => foPersonNamn(p, a.id).localeCompare(foPersonNamn(p, b.id), "sv"));
+    // föreslagna deltagare: de som frågan riktas till och den som ställde den
+    const berorda = new Set();
+    fragor.forEach(f => { const st = foStallarePerson(f); if (st) berorda.add(st); foAvisPersoner(p, foMottagare(f)).forEach(id => berorda.add(id)); });
+    modal("Skapa särmöte", fragor.length === 1 ? "Fråga " + fragor[0].nr + " hanteras på ett eget möte" : fragor.length + " frågor hanteras på ett eget möte",
+        '<div class="fo-underlag fo-sarfragor"><ul>' + fragor.map(f => '<li><b>' + f.nr + '</b> ' + esc(f.text.length > 140 ? f.text.slice(0, 140) + " …" : f.text) + '</li>').join("") + '</ul></div>' +
+        '<div class="tva"><div class="falt"><label for="foSmNamn">Särmötets namn</label><input class="f" id="foSmNamn" value="' + esc(forslag) + '"></div>' +
+        '<div class="falt"><label for="foSmKort">Kortnamn</label><input class="f" id="foSmKort" maxlength="6" value="SÄR"></div></div>' +
+        '<div class="tva"><div class="falt"><label for="foSmDatum">Datum</label><input class="f" id="foSmDatum" type="date"></div>' +
+        '<div class="falt"><label for="foSmTid">Tid</label><input class="f" id="foSmTid" type="time"></div></div>' +
+        '<div class="tva"><div class="falt"><label for="foSmPlats">Plats</label><input class="f" id="foSmPlats" placeholder="Platskontoret eller Teams"></div>' +
+        '<div class="falt"><label for="foSmLed">Mötesledare</label>' + foPersonSelect("foSmLed", foJagId(), "–") + '</div></div>' +
+        '<div class="falt"><label>Deltagare</label>' + foValChips("smdelt", pers.map(x => ({ id: x.id, namn: foPersonNamn(p, x.id) })), [...berorda]) + '</div>' +
+        '<label class="fo-kryss"><input type="checkbox" id="foSmFlytta" checked> Ta bort frågorna från ' + esc(fo.namn) + ' (de hanteras bara på särmötet)</label>' +
+        '<p class="hjalp" style="margin:0">Särmötet blir ett eget mötesforum under ' + esc(fo.namn) + ' med frågorna markerade. Det syns i frågornas historik.</p>', [
+        { txt: "Avbryt", fn: stangModal },
+        { txt: "Skapa särmöte", primar: true, fn: () => {
+            const v = id => document.getElementById(id).value;
+            const ny = foGor("sarmote", { id: foId(), fran: fo.id, fragor: fragor.map(f => f.id), namn: v("foSmNamn"), kort: v("foSmKort"), datum: v("foSmDatum"), tid: v("foSmTid"),
+                plats: v("foSmPlats"), ledare: v("foSmLed"), flytta: document.getElementById("foSmFlytta").checked,
+                deltagare: [...document.querySelectorAll('.fo-valchips[data-val="smdelt"] .fo-valchip.pa')].map(b => b.dataset.id) });
+            if (!ny) return;
+            stangModal();
+            foSarValda = { forum: "", ids: new Set() };
+            foFlik.mote = ny.id; foSattAdress(true); foRita();
+            status("Särmötet " + ny.namn + " är skapat med " + (fragor.length === 1 ? "fråga " : "frågorna ") + fragor.map(f => f.nr).join(", ") + ".");
+        } }]);
+    foKopplaValChips(document.getElementById("overlay"));
+    setTimeout(() => { const n = document.getElementById("foSmNamn"); if (n) { n.focus(); n.select(); } }, 30);
+}
 // Lås en ögonblicksbild av de frågor som behandlades på mötet (återanvänder rapportarkivet).
 function foArkiveraMote(fo) {
     const p = foP, datum = foMotesDag || foIdag();
@@ -544,12 +592,17 @@ function foProtokollDialog(x, fo) {
     const zon = document.getElementById("foPrFil");
     if (zon) foFilMottagare(zon, null, (meta) => { filer = filer.concat(meta); ritaFiler(); });
 }
-function foMotesTabell(lista, fo, kan, iUrval) {
+// Kryssrutorna för särmöte (bara i mötets urval och för den som får skapa mötesforum).
+let foSarValda = { forum: "", ids: new Set() };
+function foMotesTabell(lista, fo, kan, iUrval, sar) {
     const p = foP;
-    return '<div class="fo-tabellram"><table class="lista fo-tabell fo-motestabell"><thead><tr><th class="fo-nrkol">Nr</th><th>Fråga</th><th>Från → Ansvarig</th><th>Läge</th><th class="fo-snabbkol"><span class="sr">Åtgärd</span></th></tr></thead><tbody>' +
+    sar = sar && iUrval;
+    return '<div class="fo-tabellram"><table class="lista fo-tabell fo-motestabell"><thead><tr>' +
+        (sar ? '<th class="fo-sarkol"><input type="checkbox" id="foSarAlla" aria-label="Välj alla frågor för särmöte" title="Välj alla"></th>' : "") + '<th class="fo-nrkol">Nr</th><th>Fråga</th><th>Från → Ansvarig</th><th>Läge</th><th class="fo-snabbkol"><span class="sr">Åtgärd</span></th></tr></thead><tbody>' +
         lista.map(f => {
             const ok = foOkvitterade(f);
-            return '<tr data-fraga="' + f.id + '" data-rad="' + f.id + '" class="' + (ok.length ? "okvitt" : "") + '"><td class="fo-nrkol"><b>' + f.nr + '</b>' +
+            return '<tr data-fraga="' + f.id + '" data-rad="' + f.id + '" class="' + (ok.length ? "okvitt" : "") + '">' +
+                (sar ? '<td class="fo-sarkol"><input type="checkbox" data-sarval="' + f.id + '"' + (foSarValda.ids.has(f.id) ? " checked" : "") + ' aria-label="Välj fråga ' + f.nr + ' för särmöte"></td>' : "") + '<td class="fo-nrkol"><b>' + f.nr + '</b>' +
                 (ok.length ? '<span class="fo-revmark">' + foRevNamn(ok[ok.length - 1].nr) + '</span>' : "") + '</td>' +
                 '<td class="fo-fragekol"><span class="fo-fragetext">' + esc(f.text) + '</span>' + (foHarSvar(f) ? '<small>' + (foSvarText(f) ? "Svar: " : "Senaste svar (ej slutligt): ") + esc((foSvarText(f) || foSenasteSvar(f).text).slice(0, 160)) + ((foSvarText(f) || foSenasteSvar(f).text).length > 160 ? "…" : "") + '</small>' : "") + '</td>' +
                 '<td class="fo-partkol"><b>' + esc(foPersonNamn(p, foStallarePerson(f)) || foDiscText(p, f.fran) || "–") + '</b> <span class="fo-pil" aria-hidden="true">→</span> <b>' + esc(foMottagareText(p, f) || "–") + '</b></td>' +
