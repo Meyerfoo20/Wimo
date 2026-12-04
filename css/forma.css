@@ -1836,3 +1836,24 @@ html[data-tema="mork"] .fo-tpv-yta.per { --mf: color-mix(in srgb, var(--fyll, #f
 .fo-mejlredigera { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
 .fo-mejlredigera textarea { font-family: inherit; font-size: 13px; line-height: 1.45; resize: vertical; }
 .fo-mejlinstrub { margin: 18px 0 2px; font-size: 14px; }
+
+/* disciplinval med disciplinens egen färg (ny kontakt) */
+.fo-valchip.fo-dchip { opacity: .55; }
+.fo-valchip.fo-dchip:hover { opacity: .8; }
+.fo-valchip.fo-dchip.pa { opacity: 1; box-shadow: inset 0 0 0 2px currentColor; }
+.fo-valchip.fo-dchip.pa[data-dfarg="1"] { background: var(--ovrigt-fyll); color: var(--ovrigt); border-color: var(--ovrigt-kant); }
+.fo-valchip.fo-dchip.pa[data-dfarg="2"] { background: var(--produktion-fyll); color: var(--produktion); border-color: var(--produktion-kant); }
+.fo-valchip.fo-dchip.pa[data-dfarg="3"] { background: var(--avrop-fyll); color: var(--avrop); border-color: var(--avrop-kant); }
+.fo-valchip.fo-dchip.pa[data-dfarg="4"] { background: var(--ue-fyll); color: var(--ue); border-color: var(--ue-kant); }
+.fo-valchip.fo-dchip.pa[data-dfarg="5"] { background: var(--franvaro-fyll); color: var(--franvaro); border-color: var(--franvaro-kant); }
+.fo-valchip.fo-dchip.pa[data-dfarg="6"] { background: var(--mote-fyll); color: var(--text-main); border-color: var(--mote-kant); }
+/* tidplan: disciplinfilter med flera val, dra och släpp rader */
+.fo-tp-discmeny { position: relative; }
+.fo-tp-discmeny > summary { list-style: none; cursor: pointer; display: flex; align-items: center; height: 38px; min-width: 150px; }
+.fo-tp-discmeny > summary::-webkit-details-marker { display: none; }
+.fo-tp-discmeny > summary::marker { content: ""; }
+.fo-tp-discmeny > summary::after { content: "▾"; margin-left: auto; padding-left: 8px; color: var(--text-muted); }
+.fo-tp-discpanel { position: absolute; right: 0; top: 42px; z-index: 30; min-width: 240px; max-height: 360px; overflow: auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.tp-nr[data-tpnr] { cursor: grab; touch-action: none; }
+body.fo-tp-drar, body.fo-tp-drar * { cursor: grabbing !important; user-select: none; }
+.fo-tp-dralinje { position: fixed; height: 2px; background: var(--accent-main); z-index: 1000; pointer-events: none; }

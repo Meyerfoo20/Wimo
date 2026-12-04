@@ -118,7 +118,7 @@ function foKopplaPartValjare(rot, id, valda, klar) {
 function foValChips(namn, alternativ, valda) {
     if (!alternativ.length) return '<span class="hjalp">Inga att välja ännu.</span>';
     return '<div class="fo-valchips" data-val="' + namn + '">' + alternativ.map(a =>
-        '<button type="button" class="fo-valchip' + (valda.includes(a.id) ? " pa" : "") + '" data-id="' + a.id + '" aria-pressed="' + valda.includes(a.id) + '">' +
+        '<button type="button" class="fo-valchip' + (valda.includes(a.id) ? " pa" : "") + (a.dfarg ? " fo-dchip" : "") + '" data-id="' + a.id + '"' + (a.dfarg ? ' data-dfarg="' + a.dfarg + '"' : "") + ' aria-pressed="' + valda.includes(a.id) + '">' +
         esc(a.namn) + '</button>').join("") + '</div>';
 }
 

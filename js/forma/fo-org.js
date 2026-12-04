@@ -227,7 +227,8 @@ function foKategoriDialog() {
 
 // Disciplinvalet i kontaktdialogen. Ritas om när en ny disciplin skapas, utan att övriga fält påverkas.
 function foPdDiscChips(valda) {
-    return foValChips("pdisc", foP.discipliner.filter(d => d.aktiv).sort((a, b) => a.ordning - b.ordning).map(d => ({ id: d.id, namn: d.kod + " " + d.namn })), valda);
+    // samma färg som disciplinen har i resten av Forma
+    return foValChips("pdisc", foP.discipliner.filter(d => d.aktiv).sort((a, b) => a.ordning - b.ordning).map(d => ({ id: d.id, namn: d.kod + " " + d.namn, dfarg: foDiscFarg(foP, d.id) })), valda);
 }
 function foPdRitaDisc(valda) {
     const ruta = document.getElementById("foPdDiscRuta");
@@ -294,12 +295,11 @@ function foValda(namn) { return [...document.querySelectorAll('.fo-valchips[data
 function foForetagDialog(f) {
     const p = foP, ny = !f;
     modal(ny ? "Nytt företag" : f.namn, "", '<div class="falt"><label for="foFdNamn">Namn</label><input class="f" id="foFdNamn" value="' + esc(f ? f.namn : "") + '"></div>' +
-        '<div class="falt"><label for="foFdOrg">Organisationsnummer (frivilligt)</label><input class="f" id="foFdOrg" value="' + esc(f ? f.orgnr : "") + '"></div>' +
         '<div class="falt"><label>Discipliner</label>' + foValChips("fdisc", p.discipliner.filter(d => d.aktiv).map(d => ({ id: d.id, namn: d.kod + " " + d.namn })), f ? f.disc || [] : []) + '</div>', [
         ...(f ? [{ txt: f.aktiv ? "Inaktivera" : "Aktivera igen", vanster: true, fn: () => { if (foGor("sparaForetag", { id: f.id, namn: f.namn, orgnr: f.orgnr, disc: f.disc, aktiv: !f.aktiv })) stangModal(); } }] : []),
         { txt: "Avbryt", fn: stangModal },
         { txt: ny ? "Lägg till" : "Spara", primar: true, fn: () => {
-            if (foGor("sparaForetag", { id: f ? f.id : foId(), namn: document.getElementById("foFdNamn").value, orgnr: document.getElementById("foFdOrg").value, disc: foValda("fdisc") })) stangModal();
+            if (foGor("sparaForetag", { id: f ? f.id : foId(), namn: document.getElementById("foFdNamn").value, orgnr: f ? f.orgnr || "" : "", disc: foValda("fdisc") })) stangModal();
         } }]);
     foKopplaValChips(document.getElementById("overlay"));
     setTimeout(() => document.getElementById("foFdNamn").focus(), 30);
