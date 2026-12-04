@@ -7,7 +7,9 @@
 
    foretag/{id} = { namn, moduler, paket, gransPlan, gransForma, status, slut, kontakt,
                     admins, medlemmar, inbjudna, inbjudTid, inbjudAdmin,
-                    platserPlan, platserForma, stat, skapad, skapadAv, andrad }
+                    platserPlan, platserForma, stat, skapad, skapadAv, andrad, adminKod, adminKodSlut }
+   foretagkoder/{kod} = { foretag, namn, slut }: företagskoden. Den som skriver in koden (när kontot skapas,
+   på väntesidan eller under Mitt konto) blir företagets admin. Koden gäller en gång och tas bort då.
    ====================================================================== */
 (function () {
     "use strict";
@@ -20,8 +22,17 @@
         eget: { namn: "Eget" }
     };
     const STATUS = { prov: "Provperiod", aktiv: "Aktiv", pausad: "Pausad" };
-    const INBJUD_DAGAR = 14;
+    const INBJUD_DAGAR = 14, KOD_DAGAR = 30;
+    const KODTECKEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const $ = (id) => document.getElementById(id);
+    // företagskod: 10 tecken utan förväxlingsbara tecken (0/O, 1/I), visas som ABCDE-FGHJK
+    function nyForetagskod() {
+        const a = new Uint32Array(10);
+        crypto.getRandomValues(a);
+        return Array.from(a, (n) => KODTECKEN[n % KODTECKEN.length]).join("");
+    }
+    const visaKod = (k) => k ? k.slice(0, 5) + "-" + k.slice(5) : "";
+    const kodGiltig = (f) => !!(f.adminKod && (f.adminKodSlut || 0) > Date.now());
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const kr = (n) => Math.round(n).toLocaleString("sv-SE") + " kr";
     const datum = (ms) => ms ? new Date(ms).toLocaleDateString("sv-SE") : "";
@@ -60,8 +71,9 @@
         const pp = (f.platserPlan || []).length, pf = (f.platserForma || []).length;
         if (!(f.admins || []).length) {
             const tid = Math.max(0, ...Object.values(f.inbjudTid || {}).map(Number));
-            v.push(!(f.inbjudna || []).length ? "Ingen admin och ingen inbjudan"
-                : tid < nu ? "Inbjudan till admin har gått ut" : "Väntar på att admin går med");
+            const inbjudan = (f.inbjudna || []).length && tid >= nu;
+            v.push(kodGiltig(f) || inbjudan ? "Väntar på att admin går med"
+                : f.adminKod ? "Företagskoden har gått ut" : !(f.inbjudna || []).length ? "Ingen admin och ingen giltig kod" : "Inbjudan till admin har gått ut");
         }
         if ((f.moduler || []).includes("plan") && f.gransPlan && pp >= f.gransPlan) v.push("Plan är fullt");
         else if ((f.moduler || []).includes("plan") && f.gransPlan && pp / f.gransPlan >= 0.8) v.push("Plan nästan fullt");
@@ -160,11 +172,42 @@
               '<div class="falt"><label for="poSlut">Gäller till (valfritt)</label><input class="f" id="poSlut" type="date" value="' + esc(slut) + '"></div></div>' +
             '<div class="po-tva"><div class="falt"><label for="poKontaktNamn">Kontaktperson</label><input class="f" id="poKontaktNamn" value="' + esc((f.kontakt || {}).namn || "") + '"></div>' +
               '<div class="falt"><label for="poKontaktEpost">Kontaktens e-post</label><input class="f" id="poKontaktEpost" type="email" value="' + esc((f.kontakt || {}).epost || "") + '"></div></div>' +
-            (ny || !(f.admins || []).length
-                ? '<div class="falt"><label for="poAdmin">' + (ny ? "Företagets första admin (e-post)" : "Bjud in admin igen (e-post)") + '</label><input class="f" id="poAdmin" type="email" value="' + esc(ny ? "" : ((f.inbjudAdmin || [])[0] || "")) + '" placeholder="namn@foretag.se">' +
-                  '<p class="hjalp">Admin får en inbjudan som gäller i ' + INBJUD_DAGAR + " dagar. Efter det bjuder företaget själv in sina personer. Du kan bara bjuda in så länge företaget saknar admin.</p></div>"
-                : '<p class="hjalp">Företaget har ' + (f.admins || []).length + " admin och sköter själv sina personer och platser.</p>") +
+            (ny ? '<div class="falt"><label for="poAdmin">Företagets första admin, e-post <span class="po-valfri">(frivilligt)</span></label><input class="f" id="poAdmin" type="email" value="" placeholder="namn@foretag.se">' +
+                  '<p class="hjalp">Företaget får en företagskod som gäller i ' + KOD_DAGAR + " dagar. Den som skriver in koden när hen skapar sitt konto blir företagets admin. Skriver du en e-post här öppnas ett färdigt mejl med koden.</p></div>"
+                : kodHtml(f) + (!(f.admins || []).length && (f.inbjudna || []).length ? '<p class="hjalp">Inbjuden som admin via e-post: ' + esc((f.inbjudna || []).join(", ")) + ".</p>" : "")) +
             '<div class="notis rod dold" id="poFel"></div>';
+    }
+    // företagskoden i Ändra-dialogen
+    function kodHtml(f) {
+        const giltig = kodGiltig(f);
+        return '<div class="falt po-kod"><label>Företagskod för admin</label>' +
+            (giltig ? '<div class="po-kodrad"><code id="poKod">' + esc(visaKod(f.adminKod)) + '</code><span class="hjalp">gäller till ' + esc(datum(f.adminKodSlut)) + ' · fungerar en gång</span></div>'
+                : '<p class="hjalp" style="margin:0">' + (f.adminKod ? "Koden har gått ut." : (f.admins || []).length ? "Ingen kod. Koden är förbrukad eller borttagen." : "Ingen kod ännu.") + "</p>") +
+            '<div class="po-kodknappar">' + (giltig ? '<button type="button" class="mknapp" data-pokod="kopiera">Kopiera</button><button type="button" class="mknapp" data-pokod="mejla">Mejla koden</button>' : "") +
+            '<button type="button" class="mknapp" data-pokod="ny">' + (giltig ? "Ny kod" : "Skapa kod") + "</button>" + (giltig ? '<button type="button" class="mknapp fara" data-pokod="bort">Ta bort koden</button>' : "") + "</div>" +
+            '<p class="hjalp">Den som skriver in koden när hen skapar sitt konto, på väntesidan eller under Mitt konto blir admin i ' + esc(f.namn || "företaget") +
+            ". Bekräftad e-post behövs inte. " + ((f.admins || []).length ? "Företaget har redan " + (f.admins || []).length + " admin, så en ny kod ger ytterligare en admin." : "") + "</p></div>";
+    }
+    // skapar en ny kod (den gamla slutar gälla direkt) – allt i en skrivning
+    async function sattKod(f, kod) {
+        const b = fb.fs.writeBatch(fb.db), ref = fb.fs.doc(fb.db, "foretag", f.id), slut = Date.now() + KOD_DAGAR * 864e5;
+        b.update(ref, { adminKod: kod || "", adminKodSlut: kod ? slut : 0, andrad: fb.fs.serverTimestamp() });
+        if (f.adminKod) b.delete(fb.fs.doc(fb.db, "foretagkoder", f.adminKod));
+        if (kod) b.set(fb.fs.doc(fb.db, "foretagkoder", kod), { foretag: f.id, namn: f.namn || "", slut });
+        await b.commit();
+        return { adminKod: kod || "", adminKodSlut: kod ? slut : 0 };
+    }
+    function kopplaKod(f) {
+        document.querySelectorAll("[data-pokod]").forEach((b) => b.addEventListener("click", async () => {
+            const vad = b.dataset.pokod;
+            try {
+                if (vad === "kopiera") { await navigator.clipboard.writeText(visaKod(f.adminKod)); return status("Koden " + visaKod(f.adminKod) + " är kopierad."); }
+                if (vad === "mejla") return mejlaKod(f, (f.kontakt || {}).epost || "");
+                if (vad === "ny") { Object.assign(f, await sattKod(f, nyForetagskod())); status("Ny företagskod: " + visaKod(f.adminKod) + ". Den gamla gäller inte längre."); }
+                if (vad === "bort") { Object.assign(f, await sattKod(f, "")); status("Koden är borttagen."); }
+                const k = document.querySelector(".po-kod"); if (k) { k.outerHTML = kodHtml(f); kopplaKod(f); }
+            } catch (e) { console.warn(e); fel("Koden kunde inte ändras. Kontrollera att reglerna är publicerade. (" + (e.code || e.message) + ")"); }
+        }));
     }
     function kopplaForm() {
         const uppd = () => {
@@ -197,32 +240,41 @@
     }
     const fel = (t) => { const e = $("poFel"); e.textContent = t; e.classList.remove("dold"); };
 
-    function mejlaAdmin(f, epost) {
+    function mejlaKod(f, epost) {
         const amne = "Välkommen till " + (f.namn || "er") + " Wimo";
-        const text = "Hej!\n\nNu finns " + (f.namn || "ert företags") + " egen Wimo, och du är inbjuden som administratör.\n\n" +
-            "1. Öppna " + appLank() + "\n2. Skapa ett konto med den här e-postadressen (" + epost + ") och bekräfta adressen via mejlet du får.\n" +
-            "3. Tryck på Gå med.\n\nSom administratör bjuder du sedan in dina kollegor och delar ut platser under Mitt konto.\n" +
-            "Inbjudan gäller i " + INBJUD_DAGAR + " dagar.\n\nVälkommen!\nWimo";
+        const text = "Hej!\n\nNu finns " + (f.namn || "ert företags") + " egen Wimo, och du blir dess administratör.\n\n" +
+            "1. Öppna " + appLank() + " och välj Skapa konto.\n" +
+            "2. Skriv in företagskoden " + visaKod(f.adminKod) + " i fältet Projekt- eller företagskod.\n" +
+            "3. Klart – du kommer direkt in i " + (f.namn || "företagets") + " Wimo.\n\n" +
+            "Har du redan ett Wimo-konto loggar du in och skriver koden under Mitt konto.\n" +
+            "Koden gäller till " + datum(f.adminKodSlut) + " och fungerar en gång.\n\n" +
+            "Som administratör bjuder du sedan in dina kollegor och delar ut platser under Mitt konto.\n\nVälkommen!\nWimo";
         location.href = "mailto:" + encodeURIComponent(epost) + "?subject=" + encodeURIComponent(amne) + "&body=" + encodeURIComponent(text);
     }
 
     function nyttForetag() {
         dialog("Nytt företag", formHtml(null, true), [
             { txt: "Avbryt", fn: stang },
-            { txt: "Skapa och bjud in", primar: true, fn: async () => {
+            { txt: "Skapa företaget", primar: true, fn: async () => {
                 const f = lasForm(), admin = $("poAdmin").value.trim().toLowerCase();
                 if (!f.namn) return fel("Skriv företagets namn.");
                 if (!f.moduler.length) return fel("Välj minst en modul.");
-                if (!epostOk(admin)) return fel("Skriv en giltig e-postadress till företagets första admin.");
-                const ref = fb.fs.doc(fb.fs.collection(fb.db, "foretag"));
+                if (admin && !epostOk(admin)) return fel("Skriv en giltig e-postadress, eller lämna fältet tomt.");
+                const ref = fb.fs.doc(fb.fs.collection(fb.db, "foretag")), kod = nyForetagskod(), slut = Date.now() + KOD_DAGAR * 864e5;
                 try {
-                    await fb.fs.setDoc(ref, Object.assign(f, {
+                    // företaget och koden skapas i samma skrivning; e-postinbjudan finns kvar som ett andra sätt
+                    const b = fb.fs.writeBatch(fb.db);
+                    b.set(ref, Object.assign(f, {
                         admins: [], medlemmar: [], platserPlan: [], platserForma: [], stat: {},
-                        inbjudna: [admin], inbjudTid: { [admin]: Date.now() + INBJUD_DAGAR * 864e5 }, inbjudAdmin: [admin],
+                        inbjudna: admin ? [admin] : [], inbjudTid: admin ? { [admin]: Date.now() + INBJUD_DAGAR * 864e5 } : {}, inbjudAdmin: admin ? [admin] : [],
+                        adminKod: kod, adminKodSlut: slut,
                         skapad: fb.fs.serverTimestamp(), skapadAv: jag.uid, andrad: fb.fs.serverTimestamp() }));
-                    stang();
-                    status(f.namn + " är skapat. Skicka mejlet som öppnas till " + admin + ".");
-                    mejlaAdmin(f, admin);
+                    b.set(fb.fs.doc(fb.db, "foretagkoder", kod), { foretag: ref.id, namn: f.namn, slut });
+                    await b.commit();
+                    const ny = Object.assign({ id: ref.id }, f, { adminKod: kod, adminKodSlut: slut });
+                    dialog(f.namn + " är skapat", '<p class="hjalp" style="margin-top:0">Skicka företagskoden till den som ska bli företagets admin. Hen skriver in den när hen skapar sitt konto.</p>' + kodHtml(ny), [{ txt: "Klar", primar: true, fn: stang }]);
+                    kopplaKod(ny);
+                    if (admin) mejlaKod(ny, admin);
                 } catch (e) { console.warn(e); fel("Företaget kunde inte skapas. Kontrollera att reglerna är publicerade. (" + (e.code || e.message) + ")"); }
             } }]);
         kopplaForm();
@@ -243,19 +295,12 @@
                 const ref = fb.fs.doc(fb.db, "foretag", f.id);
                 try {
                     await fb.fs.updateDoc(ref, Object.assign(ny, { andrad: fb.fs.serverTimestamp() }));
-                    const admin = $("poAdmin") ? $("poAdmin").value.trim().toLowerCase() : "";
-                    if (admin && !(f.admins || []).length) {
-                        if (!epostOk(admin)) return fel("Skriv en giltig e-postadress till admin.");
-                        await fb.fs.updateDoc(ref, { inbjudna: [admin], inbjudTid: { [admin]: Date.now() + INBJUD_DAGAR * 864e5 }, inbjudAdmin: [admin], andrad: fb.fs.serverTimestamp() });
-                        stang();
-                        status("Sparat. Skicka mejlet som öppnas till " + admin + ".");
-                        return mejlaAdmin(Object.assign({}, f, ny), admin);
-                    }
                     stang();
                     status(ny.namn + " är sparat.");
                 } catch (e) { console.warn(e); fel("Ändringen kunde inte sparas. (" + (e.code || e.message) + ")"); }
             } }]);
         kopplaForm();
+        kopplaKod(f);
     }
     async function pausa(f) {
         const ny = f.status === "pausad" ? "aktiv" : "pausad";
@@ -298,5 +343,5 @@
     }).catch(() => visaMeddelande("Ingen kontakt", "Kunde inte ladda Firebase. Kontrollera nätverket och ladda om sidan."));
 
     // för tester
-    window.__portal = { rita: (lista) => { foretag = lista; rita(); }, pris, varningar, nyttForetag, andraForetag };
+    window.__portal = { rita: (lista) => { foretag = lista; rita(); }, pris, varningar, nyttForetag, andraForetag, nyForetagskod, visaKod, satt: (x) => { fb = x.fb; jag = x.jag; } };
 })();

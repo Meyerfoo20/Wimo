@@ -1781,3 +1781,42 @@ html[data-tema="mork"] .fo-tpv-yta.per { --mf: color-mix(in srgb, var(--fyll, #f
   .fo-riskkorten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fo-riskbed { grid-template-columns: 1fr; }
 }
+/* ==== Arbetsmiljö & kvalitet: flikar, dokument att lämna och granskningssynpunkter ==== */
+.fo-amkflikar { margin: -4px 0 16px; }
+.fo-amkdok { display: grid; gap: 14px; margin-bottom: 26px; }
+.fo-amkkorten { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fo-riskkort.sen b { color: var(--leverans); }
+.fo-riskkort.godk b { color: var(--produktion); }
+.fo-amkny { margin: 0; }
+.fo-amkstatus, .fo-synpst { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.fo-amkstatus.ej { color: var(--text-muted); }
+.fo-amkstatus.lamnad { color: var(--ovrigt); }
+.fo-amkstatus.kompl { color: var(--ue); }
+.fo-amkstatus.godk { color: var(--produktion); }
+.fo-synpst.oppen { color: var(--text-main); }
+.fo-synpst.besv { color: var(--ovrigt); }
+.fo-synpst.atg { color: var(--produktion); }
+.fo-synpst.kvar { color: var(--leverans); }
+.fo-amktabell td small, .fo-synptabell td small { display: block; margin-top: 3px; color: var(--text-muted); font-size: 12px; }
+.fo-amktabell td small.fo-varntext { color: var(--ue); }
+.fo-synpsvar { display: block; font-size: 13px; }
+.fo-amprisk { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border: 1px solid var(--border-color); border-radius: var(--r-m); background: var(--bg-card); }
+.fo-amprisk > div { display: grid; gap: 2px; }
+.fo-amprisk span { font-size: 13px; color: var(--text-muted); }
+.fo-amkver { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fo-amkver li { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--r-s); }
+.fo-amkver li:first-child { border-color: var(--text-main); }
+.fo-amkverrub { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.fo-amkverrub span { color: var(--text-muted); }
+.fo-amkver p { margin: 6px 0 0; font-size: 13.5px; }
+.fo-amklamna .fo-filzon { margin-bottom: 8px; }
+.notis.ok { border-color: var(--produktion-kant); background: var(--produktion-fyll); }
+.fo-synptext p { margin: 0 0 4px; font-size: 15px; white-space: pre-wrap; }
+.fo-synptext small { color: var(--text-muted); }
+.fo-synptrad { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fo-synptrad li { padding: 10px 12px; border-radius: var(--r-s); background: var(--bg-main); }
+.fo-synptrad li.bed { background: none; border: 1px solid var(--border-color); }
+.fo-synptrad li > div:first-child { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.fo-synptrad li > div:first-child span { color: var(--text-muted); font-size: 12px; }
+.fo-synptrad p { margin: 4px 0 0; font-size: 13.5px; white-space: pre-wrap; }
+@media (max-width: 900px) { .fo-amkkorten { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

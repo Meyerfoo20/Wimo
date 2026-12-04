@@ -1005,3 +1005,8 @@ html[data-tema="mork"] .wimo-vruta { border-left-color: #5a5449; border-bottom-c
 .p4-fs-modul.forma { color: var(--avrop); background: var(--avrop-fyll); border-color: var(--avrop-kant); border-left-color: var(--avrop); border-bottom-color: var(--avrop); }
 .p4-fs-vbtext { min-height: 220px; font-family: inherit; font-size: 13.5px; line-height: 1.5; resize: vertical; }
 .falt:has(.p4-fs-vbtext) { margin-top: 14px; }
+/* väntesidan: e-posten är inte bekräftad */
+.p4-vantar-bekrafta { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 12px 14px; margin-bottom: 14px;
+  border: 1px solid var(--border-color); border-radius: var(--r-m, 10px); background: var(--bg-subtle, var(--bg-card)); }
+.p4-vantar-bekrafta p { margin: 0; font-size: 14px; }
+.p4-vantar-bekrafta .notis { width: 100%; margin: 0; }

@@ -70,3 +70,10 @@ html[data-tema="mork"] .po-logga img { filter: invert(1); }
 .po-dialog-ruta .hjalp { font-size: 13px; line-height: 1.45; margin: 4px 0 0; }
 .po-dialog-ruta .po-pris { font-size: 13.5px; margin: -2px 0 14px; }
 .po-tabell td .mknapp { margin-top: -4px; }
+/* företagskoden */
+.po-valfri { font-weight: 400; color: var(--text-muted); }
+.po-kod { padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--r-m, 10px); }
+.po-kodrad { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.po-kodrad code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 20px; font-weight: 800; letter-spacing: .12em; color: var(--text-main); }
+.po-kodrad .hjalp { margin: 0; }
+.po-kodknappar { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }

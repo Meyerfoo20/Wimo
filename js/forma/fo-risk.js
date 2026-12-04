@@ -211,8 +211,6 @@ function foVyRisk(yta) {
         : foTomt(l.length ? "Inga risker här" : "Inga risker ännu", l.length ? "Ändra sökningen eller filtret." : "Registrera projektets första risk, eller hämta inspiration från riskbanken.");
     html += '<button type="button" class="fo-riskbankrad" id="foRiskBankRad">Hämta inspiration från riskbanken<span aria-hidden="true">›</span></button>' +
         (l.some(r => r.makulerad) ? '<label class="fo-kryss fo-riskborttagna"><input type="checkbox" id="foRiskBorttagna"' + (f.borttagna ? " checked" : "") + '> Visa borttagna risker (' + l.filter(r => r.makulerad).length + ')</label>' : "") + '</section>';
-    html += '<div class="dashblock fo-kommer fo-amkkommer"><h3>Byggs i nästa steg</h3><ul><li>Egenkontroller: projektörernas egna kontroller, disciplinvisa checklistor och uppföljning</li>' +
-        '<li>Kvalitetssäkring: intern granskning, samgranskning och uppföljning av granskningssynpunkter</li><li>Arbetsmiljöplan och överlämning till BAS-U</li></ul></div>';
     yta.innerHTML = html;
     const g = (id, fn, ev) => { const el = document.getElementById(id); if (el) el.addEventListener(ev || "click", () => fn(el)); };
     yta.querySelectorAll("[data-riskstat]").forEach(b => b.addEventListener("click", () => { f.status = f.status === b.dataset.riskstat ? "" : b.dataset.riskstat; foRita(); }));

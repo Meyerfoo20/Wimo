@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Versionen för uppdateringskollen. Samma värde ska stå i version.json. -->
-  <meta name="wimo-version" content="20261201b">
+  <meta name="wimo-version" content="20261201c">
   <title>Wimo</title>
   <script>try { if (localStorage.getItem("wimo-tema") === "mork") document.documentElement.setAttribute("data-tema", "mork"); } catch (e) { }</script>
   <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?v=1">
@@ -21,24 +21,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
 
-  <link rel="stylesheet" href="css/bas.css?v=20261201b">
-  <link rel="stylesheet" href="css/dialoger.css?v=20261201b">
-  <link rel="stylesheet" href="css/vyer.css?v=20261201b">
-  <link rel="stylesheet" href="css/utskrift.css?v=20261201b">
-  <link rel="stylesheet" href="css/skal.css?v=20261201b">
-  <link rel="stylesheet" href="css/konto.css?v=20261201b">
-  <link rel="stylesheet" href="css/datumval.css?v=20261201b">
-  <link rel="stylesheet" href="css/gantt.css?v=20261201b">
-  <link rel="stylesheet" href="css/dagbok.css?v=20261201b">
-  <link rel="stylesheet" href="css/forslag.css?v=20261201b">
-  <link rel="stylesheet" href="css/tidplan.css?v=20261201b">
-  <link rel="stylesheet" href="css/tema.css?v=20261201b">
-  <link rel="stylesheet" href="css/backup.css?v=20261201b">
-  <link rel="stylesheet" href="css/hjalp.css?v=20261201b">
-  <link rel="stylesheet" href="css/hindernotis.css?v=20261201b">
-  <link rel="stylesheet" href="css/forma.css?v=20261201b">
-  <link rel="stylesheet" href="css/mobil.css?v=20261201b">
-  <link rel="stylesheet" href="css/horn.css?v=20261201b">
+  <link rel="stylesheet" href="css/bas.css?v=20261204a">
+  <link rel="stylesheet" href="css/dialoger.css?v=20261204a">
+  <link rel="stylesheet" href="css/vyer.css?v=20261204a">
+  <link rel="stylesheet" href="css/utskrift.css?v=20261204a">
+  <link rel="stylesheet" href="css/skal.css?v=20261204a">
+  <link rel="stylesheet" href="css/konto.css?v=20261204a">
+  <link rel="stylesheet" href="css/datumval.css?v=20261204a">
+  <link rel="stylesheet" href="css/gantt.css?v=20261204a">
+  <link rel="stylesheet" href="css/dagbok.css?v=20261204a">
+  <link rel="stylesheet" href="css/forslag.css?v=20261204a">
+  <link rel="stylesheet" href="css/tidplan.css?v=20261204a">
+  <link rel="stylesheet" href="css/tema.css?v=20261204a">
+  <link rel="stylesheet" href="css/backup.css?v=20261204a">
+  <link rel="stylesheet" href="css/hjalp.css?v=20261204a">
+  <link rel="stylesheet" href="css/hindernotis.css?v=20261204a">
+  <link rel="stylesheet" href="css/forma.css?v=20261204a">
+  <link rel="stylesheet" href="css/mobil.css?v=20261204a">
+  <link rel="stylesheet" href="css/horn.css?v=20261204a">
 </head>
 <body class="p4-laddar">
   <!-- Laddning medan inloggningen kontrolleras -->
@@ -55,9 +55,14 @@
       <span class="p4-vantar-ikon" aria-hidden="true"></span>
       <h1 id="p4VantarRubrik">Ditt konto väntar på godkännande</h1>
       <p id="p4VantarText"></p>
+      <div class="p4-vantar-bekrafta dold" id="p4VantarBekrafta">
+        <p id="p4VantarBekraftaText"></p>
+        <button type="button" class="mknapp" id="p4VantarBekraftaKnapp">Skicka mejlet igen</button>
+        <div class="notis dold" id="p4VantarBekraftaSvar" role="status"></div>
+      </div>
       <form class="p4-vantar-kod" id="p4VantarKodForm" novalidate>
-        <label for="p4VantarKod">Har du fått en projektkod?</label>
-        <div class="p4-vantar-kodrad"><input class="f p4-kodfalt" id="p4VantarKod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="T.ex. K7M4QX"><button type="submit" class="mknapp primar">Skicka ansökan</button></div>
+        <label for="p4VantarKod">Har du fått en projektkod eller företagskod?</label>
+        <div class="p4-vantar-kodrad"><input class="f p4-kodfalt" id="p4VantarKod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="T.ex. K7M4QX"><button type="submit" class="mknapp primar">Gå med</button></div>
         <div class="notis dold" id="p4VantarKodSvar" role="status"></div>
       </form>
       <button type="button" class="mknapp primar p4-vantar-skapa dold" id="p4VantarSkapa">+ Skapa ett projekt</button>
@@ -89,7 +94,7 @@
         <div class="falt"><label for="kkEpost">E-post</label><input class="f" id="kkEpost" type="email" autocomplete="email" required></div>
         <div class="falt"><label for="kkLosen">Lösenord</label><input class="f" id="kkLosen" type="password" autocomplete="current-password" required></div>
         <div class="falt dold" id="kkLosen2Falt"><label for="kkLosen2">Upprepa lösenordet</label><input class="f" id="kkLosen2" type="password" autocomplete="new-password"></div>
-        <div class="falt dold" id="kkKodFalt"><label for="kkKod">Projektkod <span class="p4-valfri">(om du har fått en)</span></label><input class="f p4-kodfalt" id="kkKod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="T.ex. K7M4QX"><small class="hjalp">Koden får du av projektadmin. Då är det projektadmin som godkänner dig. Utan kod godkänns kontot av huvudadmin.</small></div>
+        <div class="falt dold" id="kkKodFalt"><label for="kkKod">Projekt- eller företagskod <span class="p4-valfri">(om du har fått en)</span></label><input class="f p4-kodfalt" id="kkKod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="T.ex. K7M4QX"><small class="hjalp">En projektkod får du av projektadmin, som sedan godkänner dig. En företagskod får du av Wimo: då blir du företagets admin direkt.</small></div>
         <div class="notis rod dold" id="kkFel" role="alert"></div>
         <button type="submit" class="p4-btn p4-btn-primar p4-in-skicka" id="kkSkicka">Logga in</button>
       </form>
@@ -318,73 +323,74 @@
   <div id="utskriftsfot"></div>
 
   <!-- Domänlogik (core) -->
-  <script src="js/core/konstanter.js?v=20261201b"></script>
-  <script src="js/core/datum.js?v=20261201b"></script>
-  <script src="js/core/kalender.js?v=20261201b"></script>
-  <script src="js/core/tpberakning.js?v=20261201b"></script>
-  <script src="js/core/kort.js?v=20261201b"></script>
-  <script src="js/core/operationer.js?v=20261201b"></script>
-  <script src="js/core/avrop.js?v=20261201b"></script>
-  <script src="js/core/resurser.js?v=20261201b"></script>
-  <script src="js/core/franvaro.js?v=20261201b"></script>
-  <script src="js/core/foretag.js?v=20261201b"></script>
-  <script src="js/core/projekt.js?v=20261201b"></script>
+  <script src="js/core/konstanter.js?v=20261204a"></script>
+  <script src="js/core/datum.js?v=20261204a"></script>
+  <script src="js/core/kalender.js?v=20261204a"></script>
+  <script src="js/core/tpberakning.js?v=20261204a"></script>
+  <script src="js/core/kort.js?v=20261204a"></script>
+  <script src="js/core/operationer.js?v=20261204a"></script>
+  <script src="js/core/avrop.js?v=20261204a"></script>
+  <script src="js/core/resurser.js?v=20261204a"></script>
+  <script src="js/core/franvaro.js?v=20261204a"></script>
+  <script src="js/core/foretag.js?v=20261204a"></script>
+  <script src="js/core/projekt.js?v=20261204a"></script>
 
   <!-- Gränssnitt, lagring och dialoger -->
-  <script src="js/app/grund.js?v=20261201b"></script>
-  <script src="js/app/tavla.js?v=20261201b"></script>
-  <script src="js/app/flytt.js?v=20261201b"></script>
-  <script src="js/app/guide.js?v=20261201b"></script>
-  <script src="js/app/redigera.js?v=20261201b"></script>
-  <script src="js/app/avropsmallar.js?v=20261201b"></script>
-  <script src="js/app/utfall-vader.js?v=20261201b"></script>
-  <script src="js/app/utskrift.js?v=20261201b"></script>
-  <script src="js/app/register.js?v=20261201b"></script>
-  <script src="js/app/oversikt.js?v=20261201b"></script>
-  <script src="js/app/projekt.js?v=20261201b"></script>
-  <script src="js/app/gantt.js?v=20261201b"></script>
-  <script src="js/app/backup.js?v=20261201b"></script>
-  <script src="js/app/hjalp.js?v=20261201b"></script>
-  <script src="js/app/dagbok.js?v=20261201b"></script>
-  <script src="js/app/forslag.js?v=20261201b"></script>
-  <script src="js/app/tidplan.js?v=20261201b"></script>
-  <script src="js/app/tidplan-resurser.js?v=20261201b"></script>
-  <script src="js/app/tidplan-uppfoljning.js?v=20261201b"></script>
-  <script src="js/app/tidplan-samband.js?v=20261201b"></script>
-  <script src="js/app/tidplan-tavla.js?v=20261201b"></script>
-  <script src="js/app/tidplan-utskrift.js?v=20261201b"></script>
-  <script src="js/app/tidplan-planer.js?v=20261201b"></script>
-  <script src="js/app/tidplan-meny.js?v=20261201b"></script>
-  <script src="js/app/anteckningar.js?v=20261201b"></script>
-  <script src="js/app/hindernotis.js?v=20261201b"></script>
+  <script src="js/app/grund.js?v=20261204a"></script>
+  <script src="js/app/tavla.js?v=20261204a"></script>
+  <script src="js/app/flytt.js?v=20261204a"></script>
+  <script src="js/app/guide.js?v=20261204a"></script>
+  <script src="js/app/redigera.js?v=20261204a"></script>
+  <script src="js/app/avropsmallar.js?v=20261204a"></script>
+  <script src="js/app/utfall-vader.js?v=20261204a"></script>
+  <script src="js/app/utskrift.js?v=20261204a"></script>
+  <script src="js/app/register.js?v=20261204a"></script>
+  <script src="js/app/oversikt.js?v=20261204a"></script>
+  <script src="js/app/projekt.js?v=20261204a"></script>
+  <script src="js/app/gantt.js?v=20261204a"></script>
+  <script src="js/app/backup.js?v=20261204a"></script>
+  <script src="js/app/hjalp.js?v=20261204a"></script>
+  <script src="js/app/dagbok.js?v=20261204a"></script>
+  <script src="js/app/forslag.js?v=20261204a"></script>
+  <script src="js/app/tidplan.js?v=20261204a"></script>
+  <script src="js/app/tidplan-resurser.js?v=20261204a"></script>
+  <script src="js/app/tidplan-uppfoljning.js?v=20261204a"></script>
+  <script src="js/app/tidplan-samband.js?v=20261204a"></script>
+  <script src="js/app/tidplan-tavla.js?v=20261204a"></script>
+  <script src="js/app/tidplan-utskrift.js?v=20261204a"></script>
+  <script src="js/app/tidplan-planer.js?v=20261204a"></script>
+  <script src="js/app/tidplan-meny.js?v=20261204a"></script>
+  <script src="js/app/anteckningar.js?v=20261204a"></script>
+  <script src="js/app/hindernotis.js?v=20261204a"></script>
 
   <!-- Det nya skalet: navigering, sök, kortkommandon och säkerhetskopia -->
-  <script src="js/skal.js?v=20261201b"></script>
+  <script src="js/skal.js?v=20261204a"></script>
 
   <!-- Egen datumväljare för alla datumfält -->
-  <script src="js/app/datumval.js?v=20261201b"></script>
+  <script src="js/app/datumval.js?v=20261204a"></script>
 
   <!-- Wimo Forma: egen modul med egen data -->
-  <script src="js/forma/fo-karna.js?v=20261201b"></script>
-  <script src="js/forma/fo-avis.js?v=20261201b"></script>
-  <script src="js/forma/fo-lagring.js?v=20261201b"></script>
-  <script src="js/forma/fo-delar.js?v=20261201b"></script>
-  <script src="js/forma/fo-vyer.js?v=20261201b"></script>
-  <script src="js/forma/fo-fraga.js?v=20261201b"></script>
-  <script src="js/forma/fo-org.js?v=20261201b"></script>
-    <script src="js/forma/fo-lista.js?v=20261201b"></script>
-    <script src="js/forma/fo-rapport.js?v=20261201b"></script>
-    <script src="js/forma/fo-tpbank.js?v=20261201b"></script>
-    <script src="js/forma/fo-tidplan.js?v=20261201b"></script>
-    <script src="js/forma/fo-risk.js?v=20261201b"></script>
-    <script src="js/forma/fo-flode.js?v=20261201b"></script>
-    <script src="js/forma/fo-avis-ui.js?v=20261201b"></script>
-  <script src="js/forma/fo-skal.js?v=20261201b"></script>
+  <script src="js/forma/fo-karna.js?v=20261204a"></script>
+  <script src="js/forma/fo-avis.js?v=20261204a"></script>
+  <script src="js/forma/fo-lagring.js?v=20261204a"></script>
+  <script src="js/forma/fo-delar.js?v=20261204a"></script>
+  <script src="js/forma/fo-vyer.js?v=20261204a"></script>
+  <script src="js/forma/fo-fraga.js?v=20261204a"></script>
+  <script src="js/forma/fo-org.js?v=20261204a"></script>
+    <script src="js/forma/fo-lista.js?v=20261204a"></script>
+    <script src="js/forma/fo-rapport.js?v=20261204a"></script>
+    <script src="js/forma/fo-tpbank.js?v=20261204a"></script>
+    <script src="js/forma/fo-tidplan.js?v=20261204a"></script>
+    <script src="js/forma/fo-risk.js?v=20261204a"></script>
+    <script src="js/forma/fo-amk.js?v=20261204a"></script>
+    <script src="js/forma/fo-flode.js?v=20261204a"></script>
+    <script src="js/forma/fo-avis-ui.js?v=20261204a"></script>
+  <script src="js/forma/fo-skal.js?v=20261204a"></script>
 
   <!-- Konto och molnsynk (Firebase) -->
-  <script src="js/konto/firebase-config.js?v=20261201b"></script>
-  <script src="js/konto/konto.js?v=20261201b"></script>
+  <script src="js/konto/firebase-config.js?v=20261204a"></script>
+  <script src="js/konto/konto.js?v=20261204a"></script>
   <script>foStarta();</script>
-  <script src="js/version.js?v=20261201b"></script>
+  <script src="js/version.js?v=20261204a"></script>
 </body>
 </html>

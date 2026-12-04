@@ -1537,15 +1537,18 @@
         try {
             await laddaFirebase();
             if (skapaLage) {
-                // Projektkoden kontrolleras innan kontot skapas, så att en felskriven kod inte ger ett konto utan ansökan.
+                // Koden kontrolleras innan kontot skapas, så att en felskriven kod inte ger ett konto utan ansökan.
+                // Företagskoder har 10 tecken, projektkoder 6.
                 const kod = rensaKod($("kkKod").value);
-                let ansokan = null;
+                let ansokan = null, fkod = null;
                 if (kod) {
-                    ansokan = await slaUppKod(kod);
-                    if (!ansokan) { visaFel("Projektkoden " + kod + " finns inte. Kontrollera den med din projektadmin, eller lämna fältet tomt."); knapp.disabled = false; return; }
+                    fkod = await slaUppForetagskod(kod);
+                    if (fkod && !(fkod.slut > Date.now())) { visaFel("Företagskoden har gått ut. Be Wimo om en ny kod, eller lämna fältet tomt."); knapp.disabled = false; return; }
+                    if (!fkod) ansokan = await slaUppKod(kod);
+                    if (!fkod && !ansokan) { visaFel("Koden " + kod + " finns inte. Kontrollera den, eller lämna fältet tomt."); knapp.disabled = false; return; }
                 }
                 const namn = $("kkNamn").value.trim();
-                nyttKonto = { epost: epost.toLowerCase(), namn: namn, ansokan: ansokan };
+                nyttKonto = { epost: epost.toLowerCase(), namn: namn, ansokan: ansokan, foretagskod: fkod };
                 const cred = await fb.auth.createUserWithEmailAndPassword(fb.authInst, epost, losen);
                 if (namn) await fb.auth.updateProfile(cred.user, { displayName: namn }).catch(() => { });
                 // Bekräftad e-post krävs för att ta emot Forma-inbjudningar.
@@ -1729,10 +1732,10 @@
               "</section>" +
 
               (behorighet.foretag ? "" : '<section class="p4-ks-kort p4-ks-planbara">' +
-                "<h2>Gå med i ett projekt</h2>" +
-                '<p class="hjalp">Har du fått en projektkod? Skriv in den här så skickas en ansökan till projektadmin för projektet.</p>' +
-                '<div class="falt"><label for="ksKod">Projektkod</label><div class="p4-ks-gamed"><input class="f p4-kodfalt" id="ksKod" autocomplete="off" spellcheck="false" maxlength="12" placeholder="T.ex. K7M4QX">' +
-                '<button type="button" class="mknapp primar" data-ks="gamed">Skicka ansökan</button></div></div>' +
+                "<h2>Gå med med en kod</h2>" +
+                '<p class="hjalp">Har du fått en projektkod skickas en ansökan till projektadmin. Har du fått en företagskod från Wimo blir du företagets admin direkt.</p>' +
+                '<div class="falt"><label for="ksKod">Projekt- eller företagskod</label><div class="p4-ks-gamed"><input class="f p4-kodfalt" id="ksKod" autocomplete="off" spellcheck="false" maxlength="12" placeholder="T.ex. K7M4QX">' +
+                '<button type="button" class="mknapp primar" data-ks="gamed">Gå med</button></div></div>' +
                 '<div class="notis dold" id="ksKodSvar"></div>' +
               "</section>") +
 
@@ -2093,6 +2096,11 @@
             await fb.fs.setDoc(ref, Object.assign({ epost: anvandare.email || "", namn: namn,
                 roll: "user", status: "vantar", skapad: fb.fs.serverTimestamp() }, ny && ny.ansokan ? ansokanFalt(ny.ansokan) : {}));
             if (ny && ny.ansokan) await skickaAnsokan(ny.ansokan, namn).catch((e) => console.warn("Wimo ansökan:", e));
+            // företagskod vid registreringen: kontot blir företagets admin direkt
+            if (ny && ny.foretagskod) await anvandForetagskod(ny.foretagskod, namn).catch((e) => {
+                console.warn("Wimo företagskod:", e);
+                setTimeout(() => status("Företagskoden kunde inte användas (" + (e.code || e.message) + "). Skriv in den igen på sidan.", true), 500);
+            });
         } else if (!snap.data().status) {
             // konto från tiden före godkännandet: läggs i kön
             await fb.fs.setDoc(ref, { roll: "user", status: "vantar" }, { merge: true });
@@ -2180,7 +2188,10 @@
                 }).catch(() => { });
             }
         }
-        // projektkoder gäller inte företagens konton eller den som har en inbjudan till ett företag
+        const ejBekraftad = !nekad && !behorighet.foretag && !!minEpost() && !anvandare.emailVerified;
+        ritaBekraftaRuta(ejBekraftad);
+        if (ejBekraftad) narBekraftad(() => { });
+        // koder gäller inte företagens konton eller den som har en inbjudan till ett företag
         const kodForm = $("p4VantarKodForm");
         if (kodForm) kodForm.classList.toggle("dold", !!(behorighet.foretag || (foretagsInbjudan && !nekad)));
         if (behorighet.foretag && foretag && ingaProjekt) {
@@ -2221,11 +2232,49 @@
             $("p4Vantar").classList.remove("nekad");
             return;
         }
-        $("p4VantarRubrik").textContent = nekad ? "Ditt konto har inte godkänts" : "Ditt konto väntar på godkännande";
+        $("p4VantarRubrik").textContent = nekad ? "Ditt konto har inte godkänts" : ejBekraftad ? "Bekräfta din e-post" : "Ditt konto väntar på godkännande";
         $("p4VantarText").textContent = nekad
             ? "En administratör har inte gett " + (anvandare.email || "kontot") + " tillgång till Wimo. Kontakta administratören om du tror att det är fel."
+            : ejBekraftad
+            ? "Är du inbjuden till ett företag syns inbjudan här när e-posten är bekräftad. Har du en företagskod eller projektkod skriver du in den nedan, då behövs ingen bekräftelse."
             : "En administratör behöver godkänna " + (anvandare.email || "ditt konto") + " innan du kommer åt Wimo. Sidan öppnas av sig själv så fort det är klart — du behöver inte ladda om.";
         $("p4Vantar").classList.toggle("nekad", nekad);
+    }
+    // väntesidans ruta om e-postbekräftelse (inbjudningar via e-post kräver bekräftad adress)
+    function ritaBekraftaRuta(visa) {
+        const r = $("p4VantarBekrafta");
+        if (!r) return;
+        r.classList.toggle("dold", !visa);
+        if (visa) $("p4VantarBekraftaText").textContent = "Vi har skickat ett mejl till " + (anvandare.email || "din e-post") +
+            ". Klicka på länken i mejlet, så fortsätter det här av sig självt. Hittar du inget mejl, titta i skräpposten.";
+    }
+    document.addEventListener("click", async (e) => {
+        const b = e.target.closest && e.target.closest("#p4VantarBekraftaKnapp");
+        if (!b || !anvandare) return;
+        b.disabled = true;
+        try { await fb.auth.sendEmailVerification(anvandare); svar("p4VantarBekraftaSvar", "Ett nytt mejl är skickat till " + (anvandare.email || "din e-post") + ".", true); }
+        catch (err) { svar("p4VantarBekraftaSvar", err && err.code === "auth/too-many-requests" ? "Vänta en stund innan du skickar igen." : "Mejlet kunde inte skickas (" + ((err && err.code) || "fel") + ")."); }
+        setTimeout(() => { b.disabled = false; }, 20000);
+    });
+    // Kollar med jämna mellanrum om e-posten har bekräftats (i en annan flik eller på mobilen),
+    // förnyar nyckeln så att reglerna ser det och kör det som väntade. Ingen omladdning behövs.
+    let bekraftaVantar = [], bekraftaTimer = null;
+    function narBekraftad(fn) {
+        if (!anvandare || anvandare.emailVerified) return void fn();
+        bekraftaVantar.push(fn);
+        if (bekraftaTimer) return;
+        const vem = anvandare;
+        bekraftaTimer = setInterval(async () => {
+            if (anvandare !== vem) { clearInterval(bekraftaTimer); bekraftaTimer = null; bekraftaVantar = []; return; }
+            if (document.hidden) return;
+            try { await vem.reload(); } catch (e) { return; }
+            if (!vem.emailVerified) return;
+            clearInterval(bekraftaTimer); bekraftaTimer = null;
+            try { await vem.getIdToken(true); } catch (e) { }
+            const lista = bekraftaVantar; bekraftaVantar = [];
+            lista.forEach((f) => { try { f(); } catch (e) { console.warn(e); } });
+            if (document.body.classList.contains("p4-vantar")) ritaVantesida();
+        }, 4000);
     }
 
 
@@ -2346,8 +2395,8 @@
                 }
             }, (e) => console.warn("Wimo företagsinbjudan:", e));
         };
-        if (anvandare.emailVerified) starta();
-        else anvandare.reload().then(() => anvandare.emailVerified ? anvandare.getIdToken(true).then(starta) : null).catch(() => { });
+        const vem = anvandare;
+        narBekraftad(() => { if (anvandare === vem && !behorighet.foretag && !inbjudanLyss) starta(); });
     }
     let inbjudanVisad = "";
     function visaForetagsinbjudan() {
@@ -2590,9 +2639,8 @@
                     skicka();
                 }, (e) => console.warn("Forma inbjudningar:", e));
             };
-            if (anvandare.emailVerified) startaInbjudningar();
-            // E-posten kan ha bekräftats efter inloggningen: läs om kontot och förnya nyckeln.
-            else if (minEpost()) anvandare.reload().then(() => anvandare.emailVerified ? anvandare.getIdToken(true).then(startaInbjudningar) : null).catch(() => { });
+            // E-posten kan bekräftas efter inloggningen: då startar inbjudningarna utan omladdning.
+            if (minEpost()) narBekraftad(startaInbjudningar);
             return () => { stoppad = true; st1(); st2(); };
         },
         lyssna(id, cb, fel) {
@@ -3038,14 +3086,54 @@
         return fb.fs.setDoc(ansokDoc(a.pid, anvandare.uid), { namn: namn || anvandare.displayName || "",
             epost: anvandare.email || "", kod: a.kod, tid: fb.fs.serverTimestamp() });
     }
-    // Från väntesidan eller kontosidan: ansök till ett projekt med dess kod.
+    // ---------- företagskoder ----------
+    // Wimo ger den som ska bli företagets första admin en kod (10 tecken). Den gäller en gång.
+    const foretagKodDoc = (k) => fb.fs.doc(fb.db, "foretagkoder", k);
+    async function slaUppForetagskod(kod) {
+        if (kod.length < 10) return null;
+        const d = await fb.fs.getDoc(foretagKodDoc(kod));
+        const x = d.exists() ? d.data() : null;
+        return x && x.foretag ? { kod: kod, fid: x.foretag, namn: x.namn || "företaget", slut: Number(x.slut) || 0 } : null;
+    }
+    // allt i en skrivning: medlem och admin i företaget, koden förbrukas, kontot kopplas till företaget
+    async function anvandForetagskod(f, namn) {
+        const uid = anvandare.uid, b = fb.fs.writeBatch(fb.db);
+        b.update(foretagRef(f.fid), { medlemmar: fb.fs.arrayUnion(uid), admins: fb.fs.arrayUnion(uid), adminKod: "", adminKodSlut: 0 });
+        b.delete(foretagKodDoc(f.kod));
+        b.update(anvDoc(), { status: "godkand", foretag: f.fid });
+        b.set(fb.fs.doc(fb.db, "foretag", f.fid, "personer", uid),
+            { namn: String(namn || anvandare.displayName || "").slice(0, 200), epost: minEpost() });
+        await b.commit();
+        // hanteraBehorighet ser det nya företaget och öppnar företagets Wimo
+    }
+    async function gaMedForetagskod(f, svarId) {
+        if (!(f.slut > Date.now())) return svar(svarId, "Företagskoden har gått ut. Be Wimo om en ny kod.");
+        if (behorighet.foretag === f.fid) return svar(svarId, "Du är redan med i " + f.namn + ".", true);
+        if (behorighet.foretag) return svar(svarId, "Kontot är redan med i ett annat företag.");
+        if (arAdmin()) return svar(svarId, "Wimos huvudadmin kan inte gå med i ett företag.");
+        // osparade Plan-ändringar sparas först, som när man går med via en inbjudan
+        try { if (synkKlar && !konflikter.size) { clearTimeout(pushTimer); await push(); } } catch (e) { }
+        const osparade = plan4.projekt.filter((p) => arAndrad(p) || konflikter.has(p.id));
+        if (osparade.length) return svar(svarId, "Spara dina ändringar i " + osparade.map((p) => p.projekt).join(", ") + " först (kontrollera nätverket) och försök igen.");
+        try {
+            await anvandForetagskod(f);
+            svar(svarId, "Välkommen till " + f.namn + ". Du är företagets admin. Öppnar…", true);
+            ["ksKod", "p4VantarKod"].forEach((id) => { if ($(id)) $(id).value = ""; });
+        } catch (e) {
+            console.warn("Wimo företagskod:", e);
+            svar(svarId, e && e.code === "permission-denied" ? "Koden gick inte att använda. Den kan redan vara använd eller ersatt av en ny." : "Det gick inte att gå med: " + (e.code || e.message));
+        }
+    }
+    // Från väntesidan eller kontosidan: företagskod, eller ansök till ett projekt med dess kod.
     async function gaMedKod(rad, svarId) {
         const kod = rensaKod(rad);
-        if (!kod) return svar(svarId, "Skriv projektkoden du fått.");
+        if (!kod) return svar(svarId, "Skriv koden du fått.");
         svar(svarId, "");
         try {
+            const f = await slaUppForetagskod(kod);
+            if (f) return gaMedForetagskod(f, svarId);
             const a = await slaUppKod(kod);
-            if (!a) return svar(svarId, "Projektkoden " + kod + " finns inte. Kontrollera den med din projektadmin.");
+            if (!a) return svar(svarId, "Koden " + kod + " finns inte. Kontrollera den med den som gav dig koden.");
             const m = projektMeta.get(a.pid);
             if (arAdmin() || (m && m.medlemmar.includes(anvandare.uid))) return svar(svarId, "Du är redan med i " + a.namn + ".", true);
             await fb.fs.setDoc(anvDoc(), ansokanFalt(a), { merge: true });
