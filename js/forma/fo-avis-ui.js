@@ -141,12 +141,13 @@ function foVyMin(yta) {
         const flerProj = alla.length > 1;
         let html = '<div class="fo-sidtopp"><div class="fo-sidrub"><div class="fo-ogon">' + (foMinFilter.proj ? esc((alla.find(o => o.x.id === foMinFilter.proj) || { x: { namn: "" } }).x.namn) : "Alla dina projekt") + '</div><h1>Min översikt</h1></div>' +
             '<div class="fo-sidknappar"><button class="navknapp" type="button" id="foMinUppd">Uppdatera</button><button class="navknapp" type="button" id="foMinInst">Inställningar</button></div></div>';
+        const minKpi = (ton, tal, rub, under, omr, niva) => '<button type="button" class="kpi fo-ton-' + ton + (tal ? "" : " noll") + (tal && niva ? " " + niva : "") + '" data-minomr="' + omr + '"><span class="kpital">' + tal + '</span><span class="kpirub">' + rub + '</span>' + (under ? '<span class="kpiunder">' + under + '</span>' : "") + '</button>';
         html += '<div class="kpirad fo-kpirad fo-kpifem">' +
-            '<button type="button" class="kpi' + (n(x => x.forsenad) ? " rod" : "") + '" data-minomr="gora"><span class="kpital">' + n(x => x.forsenad) + '</span><span class="kpirub">Försenade</span><span class="kpiunder">svar och åtgärder</span></button>' +
-            '<button type="button" class="kpi" data-minomr="gora"><span class="kpital">' + n(x => x.kat === "svara" || x.kat === "komplettera") + '</span><span class="kpirub">Att besvara</span></button>' +
-            '<button type="button" class="kpi" data-minomr="gora"><span class="kpital">' + n(x => x.kat === "bedoma") + '</span><span class="kpirub">Svar att bedöma</span></button>' +
-            '<button type="button" class="kpi' + (n(x => x.kat === "kvittera") ? " orange" : "") + '" data-minomr="gora"><span class="kpital">' + n(x => x.kat === "kvittera") + '</span><span class="kpirub">Att kvittera</span></button>' +
-            '<button type="button" class="kpi" data-minomr="inv"><span class="kpital">' + inv.length + '</span><span class="kpirub">Inväntar</span><span class="kpiunder">från andra</span></button></div>';
+            minKpi("rod", n(x => x.forsenad), "Försenade", "svar och åtgärder", "gora", "rod") +
+            minKpi("ue", n(x => x.kat === "svara" || x.kat === "komplettera"), "Att besvara", "", "gora") +
+            minKpi("bla", n(x => x.kat === "bedoma"), "Svar att bedöma", "", "gora") +
+            minKpi("gul", n(x => x.kat === "kvittera"), "Att kvittera", "", "gora", "orange") +
+            minKpi("gra", inv.length, "Inväntar", "från andra", "inv") + '</div>';
         // projektfilter och områden
         html += '<div class="fo-snabbrad">' + [["gora", "Att göra", gora.length], ["inv", "Inväntar", inv.length], ["nytt", "Nytt", nytt.filter(x => x.ny).length]].map(([k, t, a]) =>
             '<button type="button" class="fo-snabb' + (foMinFilter.omr === k ? " vald" : "") + '" data-minomr="' + k + '" aria-pressed="' + (foMinFilter.omr === k) + '">' + t + ' <span>' + a + '</span></button>').join("") +

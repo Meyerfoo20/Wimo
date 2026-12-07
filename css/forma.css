@@ -1857,3 +1857,45 @@ html[data-tema="mork"] .fo-tpv-yta.per { --mf: color-mix(in srgb, var(--fyll, #f
 .tp-nr[data-tpnr] { cursor: grab; touch-action: none; }
 body.fo-tp-drar, body.fo-tp-drar * { cursor: grabbing !important; user-select: none; }
 .fo-tp-dralinje { position: fixed; height: 2px; background: var(--accent-main); z-index: 1000; pointer-events: none; }
+
+
+
+/* ======================================================================
+   Mer kontrast i Forma (20261207b): Formas lila som accent i menyn,
+   knappar och val, färgade siffror i nyckeltalen. Platt, samma kantbredd
+   runt om, inga skuggor, streck eller förskjutningar.
+   ====================================================================== */
+body.modul-forma { --fo-accent: var(--avrop); --fo-accent-fyll: var(--avrop-fyll); --fo-accent-kant: var(--avrop-kant); }
+
+/* vänstermenyn: vald sida i lila */
+body.modul-forma .fo-nav .p4-nav.aktiv { background: var(--fo-accent-fyll); color: var(--fo-accent); box-shadow: none; }
+body.modul-forma .fo-nav .p4-nav.aktiv .p4-ik { color: var(--fo-accent); }
+body.modul-forma .fo-nav .p4-nav.aktiv::before { background: var(--fo-accent); }
+body.modul-forma .fo-nav .p4-nav { color: var(--text-main); }
+body.modul-forma .fo-nav .p4-navrubrik { color: var(--text-muted); }
+
+/* primärknappar och valda snabbval i lila */
+body.modul-forma .p4-btn-primar, body.modul-forma .fo-nyknapp, body.modul-forma #foNyMer { background: var(--fo-accent); color: var(--btn-text); box-shadow: none; }
+body.modul-forma .p4-btn-primar:hover, body.modul-forma .fo-nyknapp:hover, body.modul-forma #foNyMer:hover { background: var(--fo-accent); filter: brightness(.9); box-shadow: none; }
+html[data-tema="mork"] body.modul-forma .p4-btn-primar:hover, html[data-tema="mork"] body.modul-forma .fo-nyknapp:hover,
+html[data-tema="mork"] body.modul-forma #foNyMer:hover { filter: brightness(1.08); }
+body.modul-forma .fo-snabb.vald { background: var(--fo-accent); border-color: var(--fo-accent); color: var(--btn-text); }
+
+/* sidrubriker: överraden i lila */
+body.modul-forma #forma .fo-ogon { color: var(--fo-accent); }
+
+/* nyckeltal: siffran i typens färg, grå när den är noll; tonad yta när det finns något */
+body.modul-forma #forma .kpi { --ton: var(--fo-accent); }
+body.modul-forma #forma .kpi .kpital { color: var(--ton); }
+body.modul-forma #forma .kpi.noll .kpital { color: var(--text-faint); }
+body.modul-forma #forma .kpi .kpirub { color: var(--text-main); }
+body.modul-forma #forma .kpi.fo-ton-rod, body.modul-forma #forma .kpi.rod { --ton: var(--leverans); }
+body.modul-forma #forma .kpi.fo-ton-ue { --ton: var(--ue); }
+body.modul-forma #forma .kpi.fo-ton-bla { --ton: var(--ovrigt); }
+body.modul-forma #forma .kpi.fo-ton-gul, body.modul-forma #forma .kpi.orange { --ton: var(--varning); }
+body.modul-forma #forma .kpi.fo-ton-gra { --ton: var(--text-main); }
+body.modul-forma #forma .kpi.fo-ton-ue:not(.noll) { background: var(--ue-fyll); }
+body.modul-forma #forma .kpi.fo-ton-bla:not(.noll) { background: var(--ovrigt-fyll); }
+
+/* frågenummer i listorna i lila */
+body.modul-forma #forma .fo-agnr:not(.fo-avatar) { color: var(--fo-accent); }
