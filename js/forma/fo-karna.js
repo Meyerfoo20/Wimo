@@ -236,7 +236,16 @@ function foAtgardInaktuell(p, a) {
 }
 
 // Mötesforum som går att välja på frågor (mappar som markerats som forum).
-function foForumValbara(p) { return p.forum.filter(f => f.aktiv && f.valbar !== false); }
+function foForumValbara(p) { return p.forum.filter(f => f.aktiv && f.valbar !== false).sort(foForumSort); }
+// Ett forum är använt om frågor, protokoll, rapporter eller undermappar pekar på det.
+function foForumAnvant(p, id) {
+    // försiktigt: förekommer id:t någonstans i projektet (utom på forumet självt) räknas det som använt
+    if (!id) return true;
+    const rest = Object.assign({}, p, { forum: p.forum.map(x => x.id === id ? null : x), logg: [] });
+    return JSON.stringify(rest).indexOf('"' + id + '"') >= 0;
+}
+// Mötesforum i visningsordning (dra och släpp), därefter namn.
+function foForumSort(a, c) { return (+a.ordning || 1e6) - (+c.ordning || 1e6) || String(a.namn).localeCompare(String(c.namn), "sv"); }
 function foForumSokvag(p, fo) { const l = []; for (let x = fo, n = 0; x && n < 20; n++) { l.unshift(x.namn); x = x.forelder ? foForum(p, x.forelder) : null; } return l.join(" / "); }
 // Protokollbevakning: utgår från mötesdatum. Extra möten och revideringar nollställer inte bevakningen.
 // Forma vet inte om mötet hållits – den säger "behöver följas upp", aldrig "protokoll saknas".
@@ -441,6 +450,8 @@ const FO_OPS = {
     /* ---------- projekt ---------- */
     projektUppgifter(p, a, ctx) {
         ["namn", "nummer", "bestallare", "entreprenor", "beskrivning", "plId", "start", "slut"].forEach(k => { if (a[k] !== undefined) p[k] = a[k]; });
+        // projektets logga (liten bild som data-URL), syns på utskrifter och rapporter
+        if (a.logga !== undefined) { const l = String(a.logga || ""); foKrav(!l || (/^data:image\/(png|jpeg|webp);base64,/.test(l) && l.length < 160000), "Loggan måste vara en bild på högst cirka 100 kB."); p.logga = l; }
         foLogg(p, ctx, "", "Projektuppgifterna ändrades");
     },
     installning(p, a, ctx) {
@@ -603,7 +614,7 @@ const FO_OPS = {
         const namn = String(a.namn || "").trim();
         foKrav(namn, "Ange mötesforumets namn, till exempel Projekteringsmöte.");
         let f = a.id && foForum(p, a.id);
-        if (!f) { f = { id: a.id || foId(), aktiv: true, nastaMote: "" }; p.forum.push(f); }
+        if (!f) { f = { id: a.id || foId(), aktiv: true, nastaMote: "", ordning: p.forum.reduce((m, x) => Math.max(m, +x.ordning || 0), 0) + 1 }; p.forum.push(f); }
         // Fri mappstruktur: forelder pekar på en annan mapp. valbar = kan väljas som mötesforum på frågor.
         let forelder = a.forelder !== undefined ? a.forelder || "" : f.forelder || "";
         for (let x = forelder, n = 0; x && n < 50; n++) { foKrav(x !== f.id, "En mapp kan inte ligga i sig själv."); x = (foForum(p, x) || {}).forelder; }
@@ -614,7 +625,42 @@ const FO_OPS = {
             ansvarig: a.bevakning.ansvarig || "", pausTill: a.bevakning.pausTill || "" } : null;
         if (a.nastaMote !== undefined) f.nastaMote = a.nastaMote;
         if (a.aktiv !== undefined) f.aktiv = !!a.aktiv;
+        if (a.beskr !== undefined) f.beskr = String(a.beskr || "").trim().slice(0, 600);
         foLogg(p, ctx, "", "Mötesforumet " + namn + " sparades");
+    },
+    // Ordning och plats i mötesstrukturen (dra och släpp): [{ id, forelder }] i den ordning de ska visas.
+    forumOrdning(p, a, ctx) {
+        const l = Array.isArray(a.ordning) ? a.ordning : [];
+        const fore = {}; p.forum.forEach(x => { fore[x.id] = x.forelder || ""; });
+        l.forEach(o => { if (foForum(p, o.id) && o.forelder !== undefined) fore[o.id] = o.forelder && foForum(p, o.forelder) ? o.forelder : ""; });
+        // ingen mapp får hamna i sig själv
+        Object.keys(fore).forEach(id => { for (let x = fore[id], n = 0; x && n < 60; n++) { foKrav(x !== id, "En mapp kan inte ligga i sig själv."); x = fore[x]; } });
+        l.forEach((o, i) => { const f = foForum(p, o.id); if (f) { f.forelder = fore[o.id]; f.ordning = i + 1; } });
+        foLogg(p, ctx, "", "Mötesstrukturen ordnades om");
+    },
+    // Tar bort ett mötesforum eller en mapp som aldrig använts (inga frågor, protokoll eller undermappar).
+    taBortForum(p, a, ctx) {
+        const f = foForum(p, a.id);
+        foKrav(f, "Mötesforumet finns inte.");
+        foKrav(!foForumAnvant(p, f.id), "Forumet används och kan inte tas bort. Inaktivera det i stället.");
+        p.forum = p.forum.filter(x => x.id !== f.id);
+        foLogg(p, ctx, "", "Mötesforumet " + f.namn + " togs bort");
+    },
+    // Lägger till en mötesstruktur från en startmall. Forum som redan finns (samma namn i samma mapp) hoppas över.
+    forumMall(p, a, ctx) {
+        const noder = Array.isArray(a.noder) ? a.noder.slice(0, 200) : [];
+        const nyttId = {}; let n = 0, ord = p.forum.reduce((m, x) => Math.max(m, +x.ordning || 0), 0);
+        noder.forEach(x => {
+            const namn = String(x.namn || "").trim().slice(0, 120); if (!namn) return;
+            const forelder = x.forelder ? (nyttId[x.forelder] || (foForum(p, x.forelder) ? x.forelder : "")) : "";
+            const finns = p.forum.find(y => (y.forelder || "") === forelder && String(y.namn).toLowerCase() === namn.toLowerCase());
+            if (finns) { nyttId[x.id] = finns.id; return; }
+            const id = foId(); nyttId[x.id] = id; n++;
+            p.forum.push({ id, namn, kort: String(x.kort || "").trim().toUpperCase().slice(0, 6) || namn.slice(0, 2).toUpperCase(), beskr: String(x.beskr || "").slice(0, 600),
+                forelder, valbar: x.valbar !== false, aktiv: x.aktiv !== false, ordning: ++ord, plats: "", tid: "", ledare: "", sekreterare: "", deltagare: [], nastaMote: "" });
+        });
+        if (n) foLogg(p, ctx, "", "Startmallen för mötesforum lades till (" + n + " st)");
+        return n;
     },
 
     // Protokoll: Forma är protokollcentral men lagrar inte filen än (dokumentmotorn är pausad).
@@ -1307,7 +1353,7 @@ function foObjText(p, ref) { const o = foObj(p, ref); return o ? o.text : ""; }
 const FO_NY_SAMLING = { nyFraga: "fragor", nyttBeslut: "beslut", nyAtgard: "atgarder", nyttInlagg: "flode" };
 const FO_LASARE_FAR = ["sett", "kvittera", "kvitteraKrav", "kopplaKonto"];
 const FO_BARA_LEDA = ["bjudIn", "aterkallaInbjudan", "ersattPerson", "projektUppgifter", "installning", "sparaDisc", "flyttaDisc", "sparaForetag", "sparaKategori", "flyttaKategori",
-    "taBortKategori", "sparaPerson", "sparaIndelning", "sparaForum", "taBortProtokoll", "sarmote"];
+    "taBortKategori", "sparaPerson", "sparaIndelning", "sparaForum", "forumOrdning", "taBortForum", "forumMall", "taBortProtokoll", "sarmote"];
 function foBehorOp(p, op, ctx) {
     if (!ctx.av) return;
     const x = foPerson(p, ctx.av);

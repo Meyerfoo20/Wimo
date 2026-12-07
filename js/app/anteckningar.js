@@ -98,7 +98,8 @@ function ritaAnteckningar() {
         '<section class="db-sida">' +
         '<header class="db-topp"><div><h2>Anteckningar' + (state.projekt ? ' <span class="db-projnamn">· ' + esc(state.projekt) + "</span>" : "") + "</h2><p>" +
         (alla.length ? alla.length + (alla.length === 1 ? " post har anteckningar" : " poster har anteckningar")
-            : "Här samlas allt som skrivs under Anteckningar på posterna, till exempel mötesanteckningar.") + "</p></div></header>" +
+            : "Här samlas allt som skrivs under Anteckningar på posterna, till exempel mötesanteckningar.") + "</p></div>" +
+        (typeof videoguideKnapp === "function" ? videoguideKnapp("anteckningar") : "") + "</header>" +
         '<div class="db-verktyg">' +
         tavelFilterHtml("anTavla", anVisadTavla()) +
         (typer.length > 1 ? '<select class="f dashval" id="anTyp" aria-label="Visa typ"><option value="">Alla typer</option>' +

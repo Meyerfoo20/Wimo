@@ -18,6 +18,9 @@ const HJALP_TANK = [
 ];
 
 const HJALP_SEKTIONER = [
+    { id: "videoguider", ik: "ik-tv", rubrik: "Videoguider", ingress: "Korta filmer som visar hur Wimo Plan fungerar, steg för steg.",
+      html: (typeof videoguiderHtml === "function" ? videoguiderHtml() : "") },
+
     { id: "kom-igang", ik: "ik-tavla", rubrik: "Kom igång", ingress: "Från tomt projekt till en levande fyraveckorsplan på fem steg.",
       html:
         '<ol class="hj-steg">' +
@@ -30,6 +33,7 @@ const HJALP_SEKTIONER = [
 
     { id: "tavlan", ik: "ik-tavla", rubrik: "Tavlan", ingress: "Fyra veckor framåt, en rad per vecka och en ruta per dag.",
       html:
+        (typeof videoguideKnapp === "function" ? '<p class="hj-video">' + videoguideKnapp("tavlan") + "</p>" : "") +
         '<div class="hj-grid">' +
         '<div class="hj-ruta"><h4>Veckorna</h4><p>Översta raden är alltid innevarande vecka, sedan nästa vecka, vecka +2 (avropa och boka) och vecka +3 (långa ledtider). På måndagen flyttar tavlan själv fram en vecka — på alla tavlor.</p></div>' +
         '<div class="hj-ruta"><h4>Bläddra</h4><p><kbd>←</kbd> <kbd>→</kbd> bläddrar en vecka i taget och <i>Denna vecka</i> <kbd>T</kbd> tar dig tillbaka. Planen påverkas inte. Är du utanför planen står det <i>Du tittar utanför planen</i>.</p></div>' +

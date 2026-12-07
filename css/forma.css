@@ -1899,3 +1899,45 @@ body.modul-forma #forma .kpi.fo-ton-bla:not(.noll) { background: var(--ovrigt-fy
 
 /* frågenummer i listorna i lila */
 body.modul-forma #forma .fo-agnr:not(.fo-avatar) { color: var(--fo-accent); }
+
+/* ==== Tidplan: tydligare linjer mellan dagar, veckor, månader och år (20261207c, Marcus förslag 4 dec) ==== */
+.fo-tpv {
+  --tpv-linje-dag: var(--border-color);
+  --tpv-linje-vk: color-mix(in srgb, var(--text-muted) 55%, var(--border-color));
+  --tpv-linje-man: color-mix(in srgb, var(--text-main) 70%, transparent);
+  --tpv-linje-ar: var(--text-main);
+}
+.fo-tpv.rut-tydligt { --tpv-linje-dag: color-mix(in srgb, var(--text-muted) 35%, var(--border-color)); --tpv-linje-vk: color-mix(in srgb, var(--text-main) 60%, transparent); --tpv-linje-man: var(--text-main); }
+.fo-tpv-linje.man { border-left-width: 1.5px; }
+.fo-tpv-linje.ar { border-left-width: 2px; }
+.fo-tpv .tp-kalhuvud :is(.n-datum, .n-veckodag) .fo-tpv-h { border-right-color: var(--tpv-linje-dag); }
+.fo-tpv .tp-kalhuvud .n-manad .fo-tpv-h { border-right-width: 1.5px; }
+
+/* ==== Mötesstruktur och startmall (20261207c) ==== */
+#overlay .modal.fo-msmodal { max-width: min(820px, calc(100vw - 32px)); width: 100%; }
+.fo-ms-verktyg { display: flex; flex-wrap: wrap; gap: 8px; }
+.fo-ms-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-color); border-radius: var(--r-s, 8px); max-height: 52vh; overflow: auto; background: var(--bg-card); }
+.fo-ms-rad { display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px 7px calc(10px + var(--d, 0) * 22px); border-bottom: 1px solid var(--border-light); background: var(--bg-card); }
+.fo-ms-rad:last-child { border-bottom: 0; }
+.fo-ms-rad.mapp { background: var(--bg-alt); }
+.fo-ms-rad.av .fo-ms-namn { color: var(--text-faint); }
+.fo-ms-rad.dras { opacity: .45; }
+.fo-ms-rad.fore { box-shadow: inset 0 2px 0 var(--fo-accent); }
+.fo-ms-rad.efter { box-shadow: inset 0 -2px 0 var(--fo-accent); }
+.fo-ms-rad.in { background: var(--fo-accent-fyll); box-shadow: inset 0 0 0 2px var(--fo-accent); }
+.fo-ms-dra { cursor: grab; color: var(--text-faint); font-size: 12px; letter-spacing: -2px; padding-top: 3px; user-select: none; }
+.fo-ms-akt { display: flex; padding-top: 2px; }
+.fo-ms-akt input { width: 16px; height: 16px; accent-color: var(--fo-accent); }
+.fo-ms-namn { flex: 1; min-width: 0; font-size: 13.5px; }
+.fo-ms-namn small { color: var(--text-muted); font-weight: 600; margin-left: 4px; }
+.fo-ms-beskr { display: block; font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+.fo-ms-knappar { display: flex; gap: 4px; flex: none; }
+.fo-ms-tom { padding: 14px; color: var(--text-muted); }
+.fo-ms-mall { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); }
+.fo-infoik { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 800; font-style: normal; color: var(--text-muted); margin-left: 4px; cursor: help; vertical-align: 1px; }
+.fo-forumbeskr { margin: -4px 0 14px; color: var(--text-muted); font-size: 13.5px; max-width: 760px; }
+.fo-motesrad > .fo-kalknapp { margin-left: auto; align-self: center; }
+.fo-mapptrad .fo-mapp { overflow-wrap: anywhere; }
+.fo-logga { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-height: 44px; }
+.fo-logga img { max-height: 56px; max-width: 220px; border: 1px solid var(--border-light); border-radius: 6px; padding: 4px; background: #fff; }
+.fo-logga-knappar { display: flex; align-items: center; gap: 10px; }

@@ -106,7 +106,7 @@ function foVyOrg(yta) {
     const std = document.getElementById("foStdDisc");
     if (std) std.addEventListener("click", () => {
         foStandardDiscipliner();
-        foRita(); status("Åtta vanliga discipliner lades till. Ta bort eller byt namn på dem som inte passar.");
+        foRita(); status("Standarddisciplinerna lades till. Inaktivera eller byt namn på dem som inte passar.");
     });
     yta.querySelectorAll("[data-bjudin]").forEach(b => b.addEventListener("click", () => foBjudIn([b.dataset.bjudin])));
     const alla = document.getElementById("foBjudAlla");
@@ -264,10 +264,83 @@ function foKopplaPdNyDisc() {
         foStandardDiscipliner();
         foPdRitaDisc(valda);
         std.remove();
-        status("Åtta vanliga discipliner lades till. Välj den som gäller för kontakten.");
+        status("Standarddisciplinerna lades till. Välj den som gäller för kontakten.");
     });
 }
-const FO_STD_DISC = [["A", "Arkitekt"], ["K", "Konstruktör"], ["VS", "Värme och sanitet"], ["V", "Ventilation"], ["E", "El"], ["B", "Brand"], ["L", "Landskap"], ["G", "Geoteknik"]];
+// Standarddiscipliner (Marcus förslag 4 dec: de som Cecilia satt upp i sitt projekt). Läggs in i varje nytt projekt.
+const FO_STD_DISC = [["A", "Arkitekt"], ["K", "Konstruktör"], ["VS", "Värme och sanitet"], ["VE", "Ventilation"], ["EL", "El"], ["SP", "Sprinkler"], ["PR", "Prefab"],
+    ["M", "Mark"], ["BR", "Brand"], ["FU", "Fukt"], ["AK", "Akustik"], ["EN", "Energi"], ["MÖ", "Miljö"], ["TG", "Tillgänglighet"]];
+
+/* ---------- Startmall för mötesforum (Marcus förslag 4 dec) ----------
+   Fyra kategorier (mappar) och 17 mötesforum med en kort beskrivning. Läggs in i nya projekt.
+   Var och en kan spara projektets struktur som sin egen startmall (formaPrivat.inst.motesmall). */
+const FO_MOTESMALL_STD = [
+    ["Styrning och ledning", [
+        ["Styrgruppsmöte", "STY", "Övergripande styrning, strategiska vägval och beslut."],
+        ["Beställarmöte", "BM", "Samordning med beställaren kring krav, förändringar och beslut."],
+        ["Lagkaptensmöte", "LK", "Övergripande styrning, prioritering och avstämning av projekteringen mellan beställare, entreprenör och eventuell extern projekteringsledare."],
+        ["Ekonomi- och prognosmöte", "EK", "Uppföljning av projekteringskostnader, budget, ÄTA och prognoser."]]],
+    ["Projektering och teknisk samordning", [
+        ["Projekteringsmöte", "PM", "Övergripande samordning och uppföljning av projekteringen."],
+        ["Teknikmöte", "TM", "Hantering och samordning av specifika tekniska frågeställningar."],
+        ["A + K-möte", "AK", "Samordning mellan arkitekt och konstruktör."],
+        ["A + K + KP-möte", "AKKP", "Samordning mellan arkitekt, konstruktör och prefabkonstruktör."],
+        ["Markmöte", "MA", "Samordning av markprojektering, höjdsättning, VA och anslutningar till byggnader."],
+        ["Installationssamordningsmöte", "IS", "Samordning av installationer, systemlösningar och utrymmesbehov."],
+        ["BIM-/3D-samordningsmöte", "BIM", "Modellsamordning, kollisionskontroller och hantering av identifierade konflikter."],
+        ["Låsmöte", "LÅS", "Samordning av låsning, beslagning, passersystem och dörrfunktioner."]]],
+    ["Verksamhet och brukare", [
+        ["Verksamhets-/brukarmöte", "VB", "Samordning av verksamhetens och brukarnas behov, krav och funktioner."],
+        ["Drift- och förvaltningsmöte", "DF", "Säkerställande av lösningar som fungerar för framtida drift, underhåll och förvaltning."]]],
+    ["Kvalitet och arbetsmiljö", [
+        ["Granskningsmöte", "GR", "Genomgång och uppföljning av handlingar och granskningssynpunkter."],
+        ["BAS-P-möte", "BASP", "Identifiering, hantering och uppföljning av arbetsmiljörisker i projekteringen."],
+        ["Miljö- och hållbarhetsmöte", "MH", "Samordning och uppföljning av projektets miljö- och hållbarhetskrav."]]]
+];
+function foMotesmallStd() {
+    const ut = [];
+    FO_MOTESMALL_STD.forEach(([kat, forum], i) => {
+        const kid = "k" + (i + 1);
+        ut.push({ id: kid, namn: kat, kort: "", beskr: "", valbar: false, aktiv: true });
+        forum.forEach(([n, k, b], j) => ut.push({ id: kid + "-" + (j + 1), namn: n, kort: k, beskr: b, valbar: true, aktiv: true, forelder: kid }));
+    });
+    return ut;
+}
+function foMotesmallNyckel() { const k = foKonto(); return "wimo_forma_motesmall_" + ((k && (k.uid || k.epost)) || "lokal"); }
+let foMotesmallHamtad = false;
+// Den egna startmallen om den finns, annars standardmallen.
+function foMotesmall() {
+    if (!foMotesmallHamtad && typeof foMoln === "function" && foMoln() && window.p4FormaMoln && window.p4FormaMoln.privatLas) {
+        foMotesmallHamtad = true;
+        window.p4FormaMoln.privatLas().then(d => { if (d && d.inst && Array.isArray(d.inst.motesmall)) foSkrivLs(foMotesmallNyckel(), d.inst.motesmall); }).catch(() => { });
+    }
+    const egen = foLasLs(foMotesmallNyckel(), null);
+    return Array.isArray(egen) && egen.length ? egen : foMotesmallStd();
+}
+function foHarEgenMotesmall() { const e = foLasLs(foMotesmallNyckel(), null); return Array.isArray(e) && e.length > 0; }
+// Sparar projektets mötesstruktur (alla mappar och forum, även inaktiva) som min startmall.
+function foSparaMotesmall(p) {
+    const ids = new Set(p.forum.map(f => f.id));
+    const ut = [];
+    const lagg = (forelder) => p.forum.filter(f => (f.forelder && ids.has(f.forelder) ? f.forelder : "") === forelder).sort(foForumSort).forEach(f => {
+        ut.push({ id: f.id, namn: f.namn, kort: f.kort || "", beskr: f.beskr || "", valbar: f.valbar !== false, aktiv: f.aktiv !== false, forelder: forelder || "" });
+        lagg(f.id);
+    });
+    lagg("");
+    foSkrivLs(foMotesmallNyckel(), ut);
+    if (typeof foMoln === "function" && foMoln() && window.p4FormaMoln.privatSattFalt) window.p4FormaMoln.privatSattFalt({ inst: { motesmall: ut } }).catch(e => console.warn(e));
+    return ut.length;
+}
+function foGlomMotesmall() {
+    foSkrivLs(foMotesmallNyckel(), []);
+    if (typeof foMoln === "function" && foMoln() && window.p4FormaMoln.privatSattFalt) window.p4FormaMoln.privatSattFalt({ inst: { motesmall: [] } }).catch(e => console.warn(e));
+}
+// Nytt projekt: standarddiscipliner och startmallen för mötesforum (direkt i data, innan projektet skapas).
+function foStartaNyttProjekt(p) {
+    if (!p.discipliner.length) FO_STD_DISC.forEach(([k, namn], i) => p.discipliner.push({ id: foId(), kod: k, namn, ordning: i + 1, aktiv: true }));
+    if (!p.forum.length) FO_OPS.forumMall(p, { noder: foMotesmall() }, { av: "", tid: foNu() });
+    return p;
+}
 // Lägger till de vanliga disciplinerna som saknas (samma kod läggs aldrig till två gånger).
 function foStandardDiscipliner() {
     let n = 0;
@@ -316,16 +389,19 @@ function foDiscDialog(d) {
         } }]);
     setTimeout(() => document.getElementById("foDdKod").focus(), 30);
 }
-function foForumDialog(f, forelder) {
+function foForumDialog(f, forelder, efterAt) {
     const p = foP, ny = !f, b = (f && f.bevakning) || { pa: false, dagar: 14, marginal: 3, ansvarig: f ? f.sekreterare : "", pausTill: "" };
+    const klar = () => { stangModal(); if (efterAt) efterAt(); };
     // en mapp kan inte flyttas in i sig själv eller sina undermappar
     const under = (id) => { const ut = new Set([id]); let andrat = true; while (andrat) { andrat = false; p.forum.forEach(x => { if (x.forelder && ut.has(x.forelder) && !ut.has(x.id)) { ut.add(x.id); andrat = true; } }); } return ut; };
     const ej = f ? under(f.id) : new Set();
-    const mappar = p.forum.filter(x => x.aktiv && !ej.has(x.id)).sort((a, c) => foForumSokvag(p, a).localeCompare(foForumSokvag(p, c), "sv"));
+    const mappar = p.forum.filter(x => (x.aktiv || x.valbar === false) && !ej.has(x.id)).sort((a, c) => foForumSokvag(p, a).localeCompare(foForumSokvag(p, c), "sv"));
     const fl = f ? f.forelder || "" : forelder || "";
+    const anvant = f ? foForumAnvant(p, f.id) : true;
     modal(ny ? "Ny mapp eller mötesforum" : f.namn, "Fri mappstruktur. En mapp kan även vara ett mötesforum som frågor markeras för.",
         '<div class="tva"><div class="falt"><label for="foMdNamn">Namn</label><input class="f" id="foMdNamn" value="' + esc(f ? f.namn : "") + '" placeholder="Projekteringsmöte"></div>' +
         '<div class="falt"><label for="foMdKort">Kortnamn</label><input class="f" id="foMdKort" maxlength="6" value="' + esc(f ? f.kort : "") + '" placeholder="PM"></div></div>' +
+        '<div class="falt"><label for="foMdBeskr">Beskrivning</label><textarea class="f" id="foMdBeskr" rows="2" maxlength="600" placeholder="Vad forumet är till för, till exempel Samordning mellan arkitekt och konstruktör.">' + esc(f ? f.beskr || "" : "") + '</textarea></div>' +
         '<div class="falt"><label for="foMdFor">Ligger i</label><select class="f" id="foMdFor"><option value="">Översta nivån</option>' + mappar.map(x => '<option value="' + x.id + '"' + (x.id === fl ? " selected" : "") + '>' + esc(foForumSokvag(p, x)) + '</option>').join("") + '</select></div>' +
         '<label class="fo-kryss"><input type="checkbox" id="foMdValbar"' + (!f || f.valbar !== false ? " checked" : "") + '> Mötesforum – kan väljas på frågor och får en egen frågesammanställning</label>' +
         '<div class="tva"><div class="falt"><label for="foMdPlats">Plats</label><input class="f" id="foMdPlats" value="' + esc(f ? f.plats : "") + '" placeholder="Platskontoret"></div>' +
@@ -339,15 +415,124 @@ function foForumDialog(f, forelder) {
         '<div class="tva"><div class="falt"><label for="foMdBevAnsv">Protokollansvarig</label>' + foPersonSelect("foMdBevAnsv", b.ansvarig, "–") + '</div>' +
         '<div class="falt"><label for="foMdPaus">Pausad till och med</label><input class="f" id="foMdPaus" type="date" value="' + esc(b.pausTill || "") + '"></div></div>' +
         '<p class="hjalp" style="margin:0">Forma vet inte om ett möte hållits. Ligger forumet utanför intervallet visas det som att det behöver följas upp.</p></details>', [
-        ...(f ? [{ txt: f.aktiv ? "Inaktivera" : "Aktivera igen", vanster: true, fn: () => { if (foGor("sparaForum", Object.assign({}, f, { aktiv: !f.aktiv }))) stangModal(); } }] : []),
-        { txt: "Avbryt", fn: stangModal },
+        ...(f && !anvant ? [{ txt: "Ta bort", vanster: true, fara: true, fn: () => { if (foGor("taBortForum", { id: f.id })) { status(f.namn + " är borttaget."); klar(); } } }] : []),
+        ...(f ? [{ txt: f.aktiv ? "Inaktivera" : "Aktivera igen", vanster: true, fn: () => { if (foGor("sparaForum", Object.assign({}, f, { aktiv: !f.aktiv }))) klar(); } }] : []),
+        ...(f ? [{ txt: "Duplicera", vanster: true, fn: () => { const id = foDuplikeraForum(f); if (id) { status(f.namn + " är duplicerat."); klar(); } } }] : []),
+        { txt: "Avbryt", fn: klar },
         { txt: ny ? "Lägg till" : "Spara", primar: true, fn: () => {
             const v = id => document.getElementById(id).value;
-            if (foGor("sparaForum", Object.assign({}, f || {}, { id: f ? f.id : foId(), namn: v("foMdNamn"), kort: v("foMdKort"), forelder: v("foMdFor"), valbar: document.getElementById("foMdValbar").checked,
+            if (foGor("sparaForum", Object.assign({}, f || {}, { id: f ? f.id : foId(), namn: v("foMdNamn"), kort: v("foMdKort"), beskr: v("foMdBeskr"), forelder: v("foMdFor"), valbar: document.getElementById("foMdValbar").checked,
                 plats: v("foMdPlats"), tid: v("foMdTid"), ledare: v("foMdLed"), sekreterare: v("foMdSek"), nastaMote: v("foMdNasta"),
-                bevakning: { pa: document.getElementById("foMdBev").checked, dagar: v("foMdDagar"), marginal: v("foMdMarg"), ansvarig: v("foMdBevAnsv"), pausTill: v("foMdPaus") } }))) stangModal();
+                bevakning: { pa: document.getElementById("foMdBev").checked, dagar: v("foMdDagar"), marginal: v("foMdMarg"), ansvarig: v("foMdBevAnsv"), pausTill: v("foMdPaus") } }))) klar();
         } }]);
     setTimeout(() => document.getElementById("foMdNamn").focus(), 30);
+}
+// Kopia av ett forum (eller en mapp med allt i), till exempel för en annan byggnad eller etapp. Frågor och protokoll följer inte med.
+function foDuplikeraForum(f) {
+    const p = foP, noder = [];
+    const lagg = (x, forelder, forst) => {
+        noder.push({ id: x.id, namn: forst ? x.namn + " (kopia)" : x.namn, kort: x.kort, beskr: x.beskr || "", valbar: x.valbar !== false, aktiv: x.aktiv !== false, forelder });
+        p.forum.filter(y => y.forelder === x.id).sort(foForumSort).forEach(y => lagg(y, x.id, false));
+    };
+    lagg(f, f.forelder || "", true);
+    // nya id:n i mallen, så att kopian inte krockar med originalet
+    const nyId = {}; noder.forEach(n => { nyId[n.id] = "d" + foId(); });
+    const ut = noder.map(n => Object.assign({}, n, { id: nyId[n.id], forelder: nyId[n.forelder] || n.forelder }));
+    const r = foGor("forumMall", { noder: ut });
+    if (r) {
+        // lägg kopian direkt efter originalet
+        const lista = foForumPlatt(foP), kopia = foP.forum.find(y => y.namn === f.namn + " (kopia)" && (y.forelder || "") === (f.forelder || ""));
+        if (kopia) { const l = lista.filter(x => x.id !== kopia.id); const i = l.findIndex(x => x.id === f.id); l.splice(i + 1, 0, { id: kopia.id, forelder: kopia.forelder || "" }); foGor("forumOrdning", { ordning: l }, true); }
+    }
+    return r;
+}
+// Hela strukturen i trädordning: [{ id, forelder, d }]
+function foForumPlatt(p) {
+    const ids = new Set(p.forum.map(f => f.id)), ut = [];
+    const lagg = (forelder, d) => p.forum.filter(f => (f.forelder && ids.has(f.forelder) ? f.forelder : "") === forelder).sort(foForumSort).forEach(f => { ut.push({ id: f.id, forelder, d }); lagg(f.id, d + 1); });
+    lagg("", 0);
+    return ut;
+}
+/* Mötesstruktur: hela trädet med inaktiva forum. Aktivera/avaktivera, dra och släpp, ändra, duplicera,
+   ta bort oanvända, lägg till startmallen och spara strukturen som min egen startmall. */
+function foMotesstrukturDialog() {
+    const rita = () => {
+        const p = foP;
+        const kropp = document.getElementById("foMsLista"); if (!kropp) return;
+        const platt = foForumPlatt(p);
+        kropp.innerHTML = platt.length ? platt.map(o => {
+            const f = foForum(p, o.id), mapp = f.valbar === false;
+            return '<li class="fo-ms-rad' + (mapp ? " mapp" : "") + (f.aktiv ? "" : " av") + '" draggable="true" data-msid="' + f.id + '" style="--d:' + o.d + '">' +
+                '<span class="fo-ms-dra" aria-hidden="true" title="Dra för att flytta">⋮⋮</span>' +
+                '<label class="fo-ms-akt" title="' + (f.aktiv ? "Aktivt – syns i projektet" : "Inaktivt – syns bara här") + '"><input type="checkbox" data-msakt="' + f.id + '"' + (f.aktiv ? " checked" : "") + '></label>' +
+                '<span class="fo-ms-namn">' + (mapp ? '<b>' + esc(f.namn) + '</b>' : esc(f.namn) + (f.kort ? ' <small>' + esc(f.kort) + '</small>' : "")) +
+                (f.beskr ? '<span class="fo-ms-beskr">' + esc(f.beskr) + '</span>' : "") + '</span>' +
+                '<span class="fo-ms-knappar"><button type="button" class="fo-minknapp" data-msandra="' + f.id + '">Ändra</button>' +
+                '<button type="button" class="fo-minknapp" data-msdup="' + f.id + '">Duplicera</button>' +
+                (foForumAnvant(p, f.id) ? "" : '<button type="button" class="fo-minknapp fara" data-msbort="' + f.id + '">Ta bort</button>') + '</span></li>';
+        }).join("") : '<li class="fo-ms-tom">Ingen mötesstruktur ännu. Lägg till startmallen eller skapa egna mappar och forum.</li>';
+        kropp.querySelectorAll("[data-msakt]").forEach(c => c.addEventListener("change", () => { const f = foForum(p, c.dataset.msakt); if (foGor("sparaForum", Object.assign({}, f, { aktiv: c.checked }), true)) { foRita(); rita(); } }));
+        kropp.querySelectorAll("[data-msandra]").forEach(b => b.addEventListener("click", () => foForumDialog(foForum(p, b.dataset.msandra), null, foMotesstrukturDialog)));
+        kropp.querySelectorAll("[data-msdup]").forEach(b => b.addEventListener("click", () => { const f = foForum(p, b.dataset.msdup); if (foDuplikeraForum(f)) { foRita(); rita(); status(f.namn + " är duplicerat. Byt namn med Ändra."); } }));
+        kropp.querySelectorAll("[data-msbort]").forEach(b => b.addEventListener("click", () => { const f = foForum(p, b.dataset.msbort); if (foGor("taBortForum", { id: f.id }, true)) { foRita(); rita(); status(f.namn + " är borttaget."); } }));
+        // dra och släpp: övre halvan = före, nedre halvan = efter; nedre halvan på en mapp = först i mappen
+        let dragId = "";
+        kropp.querySelectorAll(".fo-ms-rad").forEach(li => {
+            li.addEventListener("dragstart", e => { dragId = li.dataset.msid; li.classList.add("dras"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragId); } catch (x) { } });
+            li.addEventListener("dragend", () => { li.classList.remove("dras"); kropp.querySelectorAll(".fore,.efter,.in").forEach(x => x.classList.remove("fore", "efter", "in")); });
+            li.addEventListener("dragover", e => {
+                if (!dragId || dragId === li.dataset.msid) return; e.preventDefault();
+                const r = li.getBoundingClientRect(), ned = e.clientY > r.top + r.height / 2, mapp = li.classList.contains("mapp");
+                li.classList.toggle("fore", !ned); li.classList.toggle("in", ned && mapp); li.classList.toggle("efter", ned && !mapp);
+            });
+            li.addEventListener("dragleave", () => li.classList.remove("fore", "efter", "in"));
+            li.addEventListener("drop", e => {
+                e.preventDefault();
+                const mal = li.dataset.msid, lage = li.classList.contains("in") ? "in" : li.classList.contains("fore") ? "fore" : "efter";
+                li.classList.remove("fore", "efter", "in");
+                if (foFlyttaForum(dragId, mal, lage)) { foRita(); rita(); }
+                dragId = "";
+            });
+        });
+    };
+    const egen = foHarEgenMotesmall();
+    modal("Mötesstruktur", "Kategorier och mötesforum i projektet. Bara aktiva visas under Möten & protokoll och kan väljas på frågor.",
+        '<div class="fo-ms-verktyg"><button type="button" class="mknapp" id="foMsNyMapp">+ Ny kategori</button><button type="button" class="mknapp" id="foMsNyttForum">+ Nytt mötesforum</button>' +
+        '<button type="button" class="mknapp" id="foMsMall" title="Lägger till de forum ur startmallen som saknas, som inaktiva">Lägg till ' + (egen ? "min startmall" : "startmallen") + '</button></div>' +
+        '<p class="hjalp" style="margin:4px 0 8px">Dra i en rad för att ändra ordning eller flytta den till en annan kategori. Kryssrutan aktiverar eller avaktiverar.</p>' +
+        '<ul class="fo-ms-lista" id="foMsLista"></ul>' +
+        '<div class="fo-ms-mall"><b>Startmall för nya projekt</b><p class="hjalp" style="margin:2px 0 8px">' + (egen ? "Nya projekt som du skapar får din egen startmall." : "Nya projekt får Formas startmall: fyra kategorier och 17 mötesforum.") +
+        ' Spara den här strukturen, med beskrivningar och vilka som är aktiva, som din egen startmall.</p>' +
+        '<button type="button" class="mknapp" id="foMsSpara">Spara som min startmall</button>' + (egen ? ' <button type="button" class="p4d-lank" id="foMsGlom">Använd Formas startmall igen</button>' : "") + '</div>', [
+        { txt: "Stäng", primar: true, fn: stangModal }]);
+    const m = document.querySelector("#overlay .modal"); if (m) m.classList.add("fo-msmodal");
+    rita();
+    document.getElementById("foMsNyMapp").addEventListener("click", () => { foForumDialog(null, "", foMotesstrukturDialog); setTimeout(() => { const c = document.getElementById("foMdValbar"); if (c) c.checked = false; }, 0); });
+    document.getElementById("foMsNyttForum").addEventListener("click", () => foForumDialog(null, "", foMotesstrukturDialog));
+    document.getElementById("foMsMall").addEventListener("click", () => {
+        const n = foGor("forumMall", { noder: foMotesmall().map(x => Object.assign({}, x, { aktiv: false })) });
+        if (n === false || n === undefined || n === null) return;
+        foRita(); rita(); status(n ? n + " mappar och forum lades till som inaktiva. Kryssa i de som ska användas." : "Allt i startmallen finns redan.");
+    });
+    document.getElementById("foMsSpara").addEventListener("click", () => { const n = foSparaMotesmall(foP); status("Din startmall är sparad (" + n + " mappar och forum). Den används när du skapar nya projekt."); foMotesstrukturDialog(); });
+    const gl = document.getElementById("foMsGlom"); if (gl) gl.addEventListener("click", () => { foGlomMotesmall(); status("Nya projekt får Formas startmall igen."); foMotesstrukturDialog(); });
+}
+// Flyttar ett forum (med allt under) före/efter ett annat eller in i en mapp.
+function foFlyttaForum(id, mal, lage) {
+    const p = foP;
+    if (!id || !mal || id === mal) return false;
+    const platt = foForumPlatt(p);
+    const under = new Set([id]); let andrat = true;
+    while (andrat) { andrat = false; p.forum.forEach(x => { if (x.forelder && under.has(x.forelder) && !under.has(x.id)) { under.add(x.id); andrat = true; } }); }
+    if (under.has(mal)) return status("En mapp kan inte flyttas in i sig själv.", true), false;
+    const block = platt.filter(o => under.has(o.id)), rest = platt.filter(o => !under.has(o.id));
+    const m = rest.find(o => o.id === mal); if (!m) return false;
+    let pos = rest.indexOf(m), forelder = m.forelder;
+    if (lage === "in") { forelder = mal; pos = pos + 1; }
+    else if (lage === "efter") { pos = pos + 1; while (pos < rest.length && rest[pos].d > m.d) pos++; }
+    block[0] = Object.assign({}, block[0], { forelder });
+    rest.splice(pos, 0, ...block);
+    return !!foGor("forumOrdning", { ordning: rest.map(o => ({ id: o.id, forelder: o.forelder })) }, true);
 }
 function foIndDialog(ind) {
     const ny = !ind;
@@ -374,6 +559,31 @@ function foIndDialog(ind) {
 }
 
 /* ======================= Projektinställningar ======================= */
+// Gör loggan liten (högst 480 × 160 px) så att den ryms i projektet utan att göra det tungt.
+function foKrympLogga(fil) {
+    return new Promise((ok, fel) => {
+        if (!/^image\//.test(fil.type)) return fel(new Error("Välj en bildfil (PNG, JPG eller SVG)."));
+        const r = new FileReader();
+        r.onerror = () => fel(new Error("Bilden kunde inte läsas."));
+        r.onload = () => {
+            const img = new Image();
+            img.onerror = () => fel(new Error("Bilden kunde inte läsas."));
+            img.onload = () => {
+                const w0 = img.naturalWidth || 480, h0 = img.naturalHeight || 160, sk = Math.min(1, 480 / w0, 160 / h0);
+                const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w0 * sk)); c.height = Math.max(1, Math.round(h0 * sk));
+                c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+                let d = c.toDataURL("image/png");
+                if (d.length > 150000) { const c2 = document.createElement("canvas"); c2.width = c.width; c2.height = c.height; const g = c2.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c2.width, c2.height); g.drawImage(c, 0, 0); d = c2.toDataURL("image/jpeg", .85); }
+                if (d.length > 150000) return fel(new Error("Bilden är för stor. Prova en enklare eller mindre bild."));
+                ok(d);
+            };
+            img.src = r.result;
+        };
+        r.readAsDataURL(fil);
+    });
+}
+// Loggan som bild för utskrifter (tom om projektet saknar logga).
+function foLoggaImg(p, stil) { return p && p.logga && /^data:image\//.test(p.logga) ? '<img class="logga" src="' + esc(p.logga) + '" alt="" style="' + (stil || "max-height:46px;max-width:200px") + '">' : ""; }
 function foVyInst(yta) {
     const p = foP, jag = foJagId(), leda = foKanLeda(p, jag), admin = foRoll(p, jag) === "admin";
     const post = foLista.find(x => x.id === foPid) || {};
@@ -389,6 +599,10 @@ function foVyInst(yta) {
         '<div class="tva"><div class="falt"><label for="foIuStart">Start</label><input class="f" type="date" id="foIuStart" data-uf="start" value="' + esc(p.start) + '"' + dis + '></div>' +
         '<div class="falt"><label for="foIuSlut">Slut</label><input class="f" type="date" id="foIuSlut" data-uf="slut" value="' + esc(p.slut) + '"' + dis + '></div></div>' +
         '<div class="falt"><label for="foIuBesk">Beskrivning</label><textarea class="f" id="foIuBesk" data-uf="beskrivning" rows="3"' + dis + '>' + esc(p.beskrivning) + '</textarea></div>' +
+        '<div class="falt"><label>Logga</label><div class="fo-logga">' + (p.logga ? '<img src="' + esc(p.logga) + '" alt="Projektets logga">' : '<span class="hjalp">Ingen logga</span>') +
+            (leda ? '<span class="fo-logga-knappar"><button type="button" class="mknapp" id="foLoggaVal">' + (p.logga ? "Byt bild" : "Välj bild") + '</button>' + (p.logga ? '<button type="button" class="p4d-lank" id="foLoggaBort">Ta bort</button>' : "") +
+            '<input type="file" id="foLoggaFil" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></span>' : "") + '</div>' +
+            '<p class="hjalp" style="margin:4px 0 0">Visas på rapporter, sammanställningar och utskrifter av tidplanen. PNG med genomskinlig bakgrund blir finast.</p></div>' +
         '<p class="hjalp" style="margin:0">Ändringar sparas direkt.</p></div>';
     html += '<div><div class="dashblock"><h3>Arbetsflöde</h3>' +
         '<div class="falt"><label for="foIaSvarstid">Förinställd svarstid för nya frågor</label><div class="fo-svarstid"><input class="f" type="number" min="0" max="60" id="foIaSvarstid" value="' + (+p.inst.svarstid || 0) + '"' + dis + '><span>arbetsdagar</span></div>' +
@@ -410,6 +624,16 @@ function foVyInst(yta) {
         if (el.dataset.uf === "namn" && !el.value.trim()) { el.value = p.namn; return status("Projektet måste ha ett namn.", true); }
         if (foGor("projektUppgifter", a, true)) { foVisaSparat(el); foRitaHeader(); }
     }));
+    const lv = document.getElementById("foLoggaVal"), lf = document.getElementById("foLoggaFil");
+    if (lv && lf) {
+        lv.addEventListener("click", () => lf.click());
+        lf.addEventListener("change", async () => {
+            const fil = lf.files && lf.files[0]; if (!fil) return;
+            try { const d = await foKrympLogga(fil); if (foGor("projektUppgifter", { logga: d }, true)) { foRita(); status("Loggan är sparad."); } }
+            catch (e) { status(e.message || "Bilden kunde inte läsas.", true); }
+        });
+    }
+    const lb = document.getElementById("foLoggaBort"); if (lb) lb.addEventListener("click", () => { if (foGor("projektUppgifter", { logga: "" }, true)) { foRita(); status("Loggan är borttagen."); } });
     const st = document.getElementById("foIaSvarstid");
     if (st) st.addEventListener("change", () => {
         const n = Math.max(0, Math.min(60, Math.round(+st.value || 0))); st.value = n;
@@ -559,7 +783,7 @@ function foKomIgangDialog() {
         '<div class="tva"><div class="falt"><label for="foKiStart">Start</label><input class="f" type="date" id="foKiStart" value="' + esc(p.start || "") + '"></div>' +
         '<div class="falt"><label for="foKiSlut">Slut</label><input class="f" type="date" id="foKiSlut" value="' + esc(p.slut || "") + '"></div></div>' +
         '<div class="falt"><label for="foKiSvarstid">Förinställd svarstid för nya frågor</label><div class="fo-svarstid"><input class="f" type="number" min="0" max="60" id="foKiSvarstid" value="' + (+p.inst.svarstid || 0) + '"><span>arbetsdagar</span></div></div>' +
-        (harDisc ? "" : '<label class="fo-kryss"><input type="checkbox" id="foKiDisc" checked> Lägg till vanliga discipliner (A, K, VS, V, E, B, L, G)</label>') +
+        (harDisc ? "" : '<label class="fo-kryss"><input type="checkbox" id="foKiDisc" checked> Lägg till standarddisciplinerna (A, K, VS, VE, EL, SP, PR, M, BR, FU, AK, EN, MÖ, TG)</label>') +
         '<p class="hjalp" style="margin:8px 0 0">Nästa steg är projektets personer. Välj disciplin på varje person en gång, så följer den med när personen ställer eller tar emot frågor.</p>', [
         { txt: "Hoppa över", fn: () => { stangModal(); status("Projektet " + p.namn + " är skapat. Lägg till personerna."); } },
         { txt: "Spara och fortsätt", primar: true, fn: () => {

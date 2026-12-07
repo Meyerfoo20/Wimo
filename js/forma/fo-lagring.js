@@ -120,6 +120,7 @@ function foSkapaProjekt(namn, data, moln) {
     const n = foDelaNamn(k ? k.namn : "");
     const p = data || foTomtProjekt(namn, { fornamn: n.fornamn || (k && k.epost ? k.epost.split("@")[0] : "Jag"), efternamn: n.efternamn,
         epost: k ? (k.epost || "").toLowerCase() : "", uid: k ? k.uid : "" });
+    if (!data && typeof foStartaNyttProjekt === "function") { try { foStartaNyttProjekt(p); } catch (e) { console.warn("Wimo Forma startmall:", e); } }
     p.namn = namn || p.namn;
     foLista.push({ id: id, namn: p.namn, moln: !!moln, demo: !!p.demo });
     foSparaLista();
@@ -186,7 +187,7 @@ function foPlaneraPush() {
     foPushTimer = setTimeout(foPush, 500);
 }
 // Ändringar som tar bort eller ersätter information: före dem tas alltid en säkerhetskopia.
-const FO_KOPIA_OPS = ["rensaFragor", "taBortKategori", "taBortInlagg", "taBortKommentar", "taBortSignerad", "taBortProtokoll",
+const FO_KOPIA_OPS = ["rensaFragor", "taBortForum", "taBortKategori", "taBortInlagg", "taBortKommentar", "taBortSignerad", "taBortProtokoll",
     "ersattPerson", "tpTaBort", "tpErsatt", "tpAvbrytRev", "makuleraRapport"];
 let foVantandeSnap = null;  // ögonblicksbild från molnet som kom medan vi sparade
 async function foPush() {

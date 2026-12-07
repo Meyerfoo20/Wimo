@@ -1,0 +1,249 @@
+/* ======================================================================
+   Wimo · Videoguider (knappar, kort i Hjälp och spelaren)
+   ====================================================================== */
+
+.vg-knapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.vg-knapp:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+}
+.vg-knapp:focus-visible {
+  outline: 2px solid var(--accent-pop);
+  outline-offset: 2px;
+}
+.vg-play {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-main);
+  flex: none;
+}
+.vg-play::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  border-left: 6px solid #fff;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+.vg-langd {
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+/* Tavlans tipsrad och Anteckningar-sidan */
+.p4-tips .vg-knapp {
+  margin-left: 6px;
+}
+.db-topp .vg-knapp {
+  flex: none;
+  align-self: center;
+}
+
+/* ---------- kort i Hjälp ---------- */
+.vg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.vg-kort {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.vg-kort:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevated);
+}
+.vg-kort:focus-visible {
+  outline: 2px solid var(--accent-pop);
+  outline-offset: 2px;
+}
+.vg-bild {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: var(--bg-alt);
+}
+.vg-bild img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.vg-stor-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  border-radius: 50%;
+  background: rgba(31, 36, 40, 0.88);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+.vg-stor-play::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 17px;
+  border-left: 15px solid #fff;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+}
+.vg-tid {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(17, 19, 21, 0.8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.vg-kort-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 14px;
+}
+.vg-kort-text small {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vg-kort-text b {
+  font-size: 15px;
+}
+.vg-kort-text span {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---------- spelaren ---------- */
+.vg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 19, 21, 0.72);
+  backdrop-filter: blur(3px);
+  animation: vg-in 0.15s ease-out;
+}
+@keyframes vg-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.vg-ruta {
+  width: min(1100px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+}
+.vg-topp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 12px 20px;
+}
+.vg-topp small {
+  display: block;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vg-topp b {
+  font-size: 17px;
+  color: var(--text-main);
+}
+.vg-stang {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.vg-stang:hover {
+  background: var(--bg-alt);
+}
+.vg-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #111315;
+}
+.vg-fler {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px 14px;
+}
+.vg-lank {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vg-lank:hover {
+  color: var(--text-main);
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .vg-overlay {
+    padding: 8px;
+  }
+  .p4-tips .vg-knapp {
+    margin: 6px 0 0;
+  }
+}
+
+.hj-video {
+  margin: 0 0 16px;
+}

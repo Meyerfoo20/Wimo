@@ -177,7 +177,7 @@ function foRapHtml(p, v, las) {
         'table.info{margin:8px 0 0;width:auto;min-width:60%}table.info th{background:none;text-align:left;font-size:10px;padding:3px 10px 3px 0;white-space:nowrap;border:0}table.info td{border:0;padding:3px 18px 3px 0;font-weight:500 !important;white-space:normal}' +
         '.sign{page-break-inside:avoid;margin-top:26px}.signgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:28px 40px;margin-top:14px}.signruta{display:flex;flex-direction:column;gap:2px;font-size:11px}' +
         '.signruta .linje{border-bottom:1px solid #181c19;height:38px}.signruta .linje.kort{height:30px;width:60%}.signruta span{color:#56615a;font-size:10px}.signruta b{font-size:12px;margin-top:4px}' +
-        '@media print{body{margin:12mm}}</style></head><body><header><div class="proj">' + esc(p.namn) + (p.nummer ? " · " + esc(p.nummer) : "") + '</div>' +
+        '@media print{body{margin:12mm}}</style></head><body><header>' + foLoggaImg(p, "float:right;max-height:46px;max-width:200px;margin:0 0 8px 16px") + '<div class="proj">' + esc(p.namn) + (p.nummer ? " · " + esc(p.nummer) : "") + '</div>' +
         '<h1>' + esc(rubrik) + '</h1><div class="meta">' + esc(typ.namn) + ' · ' + esc(foRapUrvalText(p, v)) + '</div>' +
         (las ? '<div class="las">Låst sammanställning ' + esc(las.nr) + (las.version > 1 ? " (version " + las.version + ")" : "") + ' · ' + esc(foDag(tid)) + ' ' + esc(foKlocka(tid)) + '</div>' +
             '<table class="info"><tr><th>Rapport-ID</th><td>' + esc(las.rapportId) + '</td><th>Skapad av</th><td>' + esc(las.avNamn) + '</td></tr>' +

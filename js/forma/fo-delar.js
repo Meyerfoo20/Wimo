@@ -46,10 +46,11 @@ function foNarText(iso) {
 /* ---------- välj ansvarig: disciplin eller person ---------- */
 function foPartVarde(part) { return !part ? "" : part.person ? "p:" + part.person : part.disc ? "d:" + part.disc : ""; }
 function foPartFran(v) { return !v ? null : v.startsWith("p:") ? { person: v.slice(2) } : v.startsWith("d:") ? { disc: v.slice(2) } : null; }
-function foPartSelect(id, part, tomText, attr) {
+// baraDisc: bara discipliner att välja (en redan vald person visas kvar så att inget försvinner)
+function foPartSelect(id, part, tomText, attr, baraDisc) {
     const p = foP, v = foPartVarde(part);
     const disc = p.discipliner.filter(d => d.aktiv || "d:" + d.id === v).sort((a, b) => a.ordning - b.ordning);
-    const pers = p.personer.filter(x => x.aktiv || "p:" + x.id === v).sort((a, b) => foPersonNamn(p, a.id).localeCompare(foPersonNamn(p, b.id), "sv"));
+    const pers = p.personer.filter(x => (x.aktiv && !baraDisc) || "p:" + x.id === v).sort((a, b) => foPersonNamn(p, a.id).localeCompare(foPersonNamn(p, b.id), "sv"));
     return '<select class="f" id="' + id + '"' + (attr || "") + '><option value="">' + esc(tomText || "Välj ansvarig …") + '</option>' +
         (disc.length ? '<optgroup label="Disciplin">' + disc.map(d => '<option value="d:' + d.id + '"' + (v === "d:" + d.id ? " selected" : "") + '>' +
             esc(d.kod + " – " + d.namn) + '</option>').join("") + '</optgroup>' : "") +
@@ -228,4 +229,61 @@ function foVisaSparat(el) {
     if (!m) { m = document.createElement("span"); m.className = "fo-sparat"; m.setAttribute("role", "status"); el.parentElement.appendChild(m); }
     m.textContent = "Sparat";
     m.classList.remove("syns"); void m.offsetWidth; m.classList.add("syns");
+}
+
+/* ---------- Kalenderbokning för ett möte (Marcus förslag 4 dec) ----------
+   Outlook: antingen en .ics-fil (öppnas i Outlook, Teams-kalendern eller Google) eller
+   Outlook på webben med mötet ifyllt (deltagare, tid, plats, frågorna). Wimo skickar inget själv. */
+function foIcsText(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+function foIcsVik(rad) { const ut = []; let r = rad; while (r.length > 74) { ut.push(r.slice(0, 74)); r = " " + r.slice(74); } ut.push(r); return ut.join("\r\n"); }
+function foIcsUtc(d) { return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
+function foKalenderData(fo, datum, tid, minuter) {
+    const p = foP;
+    const start = tid ? new Date(datum + "T" + tid) : null, slut = start ? new Date(start.getTime() + (minuter || 60) * 60000) : null;
+    const pers = (fo.deltagare || []).concat(fo.ledare ? [fo.ledare] : []).map(id => foPerson(p, id)).filter(x => x && x.epost);
+    const epost = [...new Set(pers.map(x => x.epost.toLowerCase()))];
+    const fragor = p.fragor.filter(f => !f.makulerad && (f.moten || []).includes(fo.id)).sort((a, b) => a.nr - b.nr);
+    const lank = location.origin + location.pathname + "#forma/p:" + foPid + "/moten/m:" + fo.id;
+    const text = fo.namn + " – " + p.namn + (fo.beskr ? "\n" + fo.beskr : "") +
+        (fragor.length ? "\n\nTekniska frågor:\n" + fragor.map(f => f.nr + ". " + f.text.replace(/\s+/g, " ").slice(0, 200)).join("\n") : "") +
+        "\n\nFrågelistan i Wimo Forma: " + lank;
+    return { titel: fo.namn + (p.namn ? " – " + p.namn : ""), plats: fo.plats || "", start, slut, datum, text, epost };
+}
+function foKalenderIcs(k) {
+    const nu = foIcsUtc(new Date()), uid = foId() + "@wimo.se";
+    const rader = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wimo//Forma//SV", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT", "UID:" + uid, "DTSTAMP:" + nu];
+    if (k.start) rader.push("DTSTART:" + foIcsUtc(k.start), "DTEND:" + foIcsUtc(k.slut));
+    else { const d = k.datum.replace(/-/g, ""), n = foPlusDagar(k.datum, 1).replace(/-/g, ""); rader.push("DTSTART;VALUE=DATE:" + d, "DTEND;VALUE=DATE:" + n); }
+    rader.push("SUMMARY:" + foIcsText(k.titel));
+    if (k.plats) rader.push("LOCATION:" + foIcsText(k.plats));
+    rader.push("DESCRIPTION:" + foIcsText(k.text));
+    k.epost.forEach(e => rader.push("ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:" + e));
+    rader.push("END:VEVENT", "END:VCALENDAR");
+    return rader.map(foIcsVik).join("\r\n") + "\r\n";
+}
+function foKalenderOutlookWebb(k) {
+    const iso = d => { const z = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "T" + z(d.getHours()) + ":" + z(d.getMinutes()) + ":00"; };
+    const q = { subject: k.titel, body: k.text, location: k.plats, to: k.epost.join(",") };
+    if (k.start) { q.startdt = iso(k.start); q.enddt = iso(k.slut); } else { q.startdt = k.datum; q.enddt = foPlusDagar(k.datum, 1); q.allday = "true"; }
+    return "https://outlook.office.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&" +
+        Object.keys(q).filter(n => q[n]).map(n => n + "=" + encodeURIComponent(q[n])).join("&");
+}
+function foKalenderDialog(fo) {
+    const p = foP;
+    modal("Kalenderbokning", fo.namn,
+        '<div class="tva"><div class="falt"><label for="foKbDatum">Datum</label><input class="f" id="foKbDatum" type="date" value="' + esc(fo.nastaMote || foIdag()) + '"></div>' +
+        '<div class="falt"><label for="foKbTid">Tid</label><input class="f" id="foKbTid" type="time" value="' + esc(fo.tid || "") + '"></div></div>' +
+        '<div class="tva"><div class="falt"><label for="foKbLangd">Längd</label><select class="f" id="foKbLangd">' + [[30, "30 min"], [45, "45 min"], [60, "1 timme"], [90, "1,5 timme"], [120, "2 timmar"], [180, "3 timmar"]]
+            .map(([m, t]) => '<option value="' + m + '"' + (m === 60 ? " selected" : "") + '>' + t + '</option>').join("") + '</select></div>' +
+        '<div class="falt"><label for="foKbPlats">Plats</label><input class="f" id="foKbPlats" value="' + esc(fo.plats || "") + '"></div></div>' +
+        '<p class="hjalp" style="margin:0">Deltagare: ' + esc(foKalenderData(fo, foIdag(), "", 60).epost.join(", ") || "inga med e-post – lägg till dem i Outlook") + '. Frågorna som är markerade för mötet och en länk till frågelistan följer med i texten. Wimo skickar ingen inbjudan själv.</p>', [
+        { txt: "Avbryt", fn: stangModal },
+        { txt: "Ladda ner .ics", fn: () => { const k = las(); if (!k) return; foLaddaNer(foFilnamn(fo.namn + " " + k.datum) + ".ics", foKalenderIcs(k), "text/calendar;charset=utf-8"); stangModal(); status("Kalenderfilen är nedladdad. Öppna den så hamnar mötet i Outlook."); } },
+        { txt: "Öppna i Outlook", primar: true, fn: () => { const k = las(); if (!k) return; window.open(foKalenderOutlookWebb(k), "_blank", "noopener"); stangModal(); } }]);
+    function las() {
+        const datum = document.getElementById("foKbDatum").value;
+        if (!datum) { status("Välj datum för mötet.", true); return null; }
+        const k = foKalenderData(Object.assign({}, fo, { plats: document.getElementById("foKbPlats").value }), datum, document.getElementById("foKbTid").value, +document.getElementById("foKbLangd").value);
+        return k;
+    }
 }
