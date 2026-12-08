@@ -1825,7 +1825,9 @@
             '<div class="p4-ks-rubrikrad"><h2>' + (arAdmin() ? "Alla projekt" : "Dina projekt") + "</h2>" +
               '<span class="p4-ks-status ' + (lage === "synkad" ? "ok" : lage === "fel" ? "konflikt" : "vantar") + '">' +
               esc(lagesText()) + "</span>" +
-              '<span class="p4-ks-knappar p4-ks-hoger-knappar">' + (kanSkapaProjekt() ? '<button type="button" class="mknapp" data-ks="nyttprojekt">+ Nytt projekt</button>' : "") +
+              '<span class="p4-ks-knappar p4-ks-hoger-knappar">' +
+              (harNagonAdminroll() && typeof videoguideKnapp === "function" ? videoguideKnapp("anvandare", "Så släpper du in nya") : "") +
+              (kanSkapaProjekt() ? '<button type="button" class="mknapp" data-ks="nyttprojekt">+ Nytt projekt</button>' : "") +
               "</span></div>" +
             '<div class="p4-ks-tabellram"><table class="lista p4-ks-tabell"><thead><tr><th>Projekt</th><th>Tavlor</th><th>Poster</th>' + (harNagonAdminroll() ? "<th>Medlemmar</th><th>Projektkod</th>" : "") + '<th>Senast ändrat</th><th>Molnet</th><th></th></tr></thead>' +
             "<tbody>" + rader + "</tbody></table></div>";
@@ -3207,7 +3209,8 @@
             '<div class="p4-ks-rubrikrad"><h2>Ansökningar</h2><span class="p4-ks-status vantar">' + ansokningar.length +
               (ansokningar.length === 1 ? " person väntar" : " personer väntar") + "</span></div>" +
             '<p class="hjalp">De här personerna har skrivit in projektkoden till ' + (flera ? "ett projekt" : "projektet") +
-              " du är admin för. Välj roll och godkänn, så får de tillgång direkt. Nekar du tas ansökan bort.</p>" +
+              " du är admin för. Välj roll och godkänn, så får de tillgång direkt. Nekar du tas ansökan bort." +
+              (typeof videoguideKnapp === "function" ? " " + videoguideKnapp("anvandare") : "") + "</p>" +
             '<div class="p4-ks-tabellram"><table class="lista p4-ks-tabell"><thead><tr><th>Person</th><th>Projekt</th><th>Ansökte</th><th>Roll</th><th></th></tr></thead><tbody>' +
             rader + "</tbody></table></div>";
     }

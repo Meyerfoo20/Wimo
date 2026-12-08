@@ -1796,3 +1796,19 @@ body.p4-skarm .sk-proj {
 .hjalp .parkiv { height: 26px; margin-left: 4px; }
 /* projektlistan behåller sina diskreta textlänkar */
 .projektrad .parkiv { height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; font-weight: 400; }
+
+/* ==== Alla tavlor: översikt med posterna från projektets alla tavlor (20261208a) ==== */
+body.allatavlor .p4-hinderpanel,
+body.allatavlor #historikpanel,
+body.allatavlor #pagaendeKnapp,
+body.allatavlor .p4-tips,
+body.allatavlor .kort .bock { display: none; }
+body.allatavlor #tavlanamn { pointer-events: none; }
+body.allatavlor .kort.alla-kort { cursor: pointer; }
+.kort.alla-kort .txt { flex: 1; min-width: 0; }
+.alla-tagg { display: block; width: fit-content; margin-top: 5px; padding: 1px 6px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-card); color: var(--text-muted);
+  font-size: 10.5px; font-weight: 700; line-height: 1.5; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alla-filter { flex-wrap: wrap; }
+.alla-chip .p4-chipprick { background: var(--bg-alt); border-color: var(--text-muted); }
+.alla-filter .alla-info { color: var(--text-muted); font-size: 12.5px; margin-left: 6px; }
+.flik.alla-flik { font-weight: 700; }

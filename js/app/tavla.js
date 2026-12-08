@@ -5,6 +5,8 @@
 /* ---------- rendering ---------- */
 
 function rita() {
+    // översikten Alla tavlor (alla-tavlor.js)
+    if (typeof allaPa === "function") { allaKollaProjekt(); if (allaPa()) return ritaAllaTavlor(); allaAterstall(); }
     const pk = document.getElementById("pagaendeKnapp");
     if (pk) {
         const pa = !!T().visaPagaende;
@@ -1029,6 +1031,7 @@ function filtrera() {
 const FLIKAR_MAX = 3;   // fler tavlor än så blir en rullgardin
 
 function bytTavla(id) {
+    if (typeof allaTavlor !== "undefined" && allaTavlor) { allaTavlor = false; allaSpara(); }
     state.aktiv = id; valdKedja = null; vyOffset = 0; spara(); rita();
 }
 
@@ -1037,20 +1040,29 @@ function ritaFlikar() {
     f.innerHTML = "";
     const gammal = document.getElementById("tavelMeny");
     if (gammal) gammal._stang();
+    const alla = typeof allaPa === "function" && allaPa();
+    if (state.tavlor.length > 1) {
+        const ab = document.createElement("button");
+        ab.className = "flik alla-flik" + (alla ? " aktiv" : "");
+        ab.textContent = "Alla tavlor";
+        ab.title = "Översikt med posterna från alla tavlor i projektet";
+        ab.addEventListener("click", () => { if (!alla) visaAllaTavlor(true); });
+        f.appendChild(ab);
+    }
     if (state.tavlor.length > FLIKAR_MAX) {
         const akt = state.tavlor.find(t => t.id === state.aktiv) || state.tavlor[0];
         const b = document.createElement("button");
-        b.className = "flik aktiv tavelval";
+        b.className = "flik tavelval" + (alla ? "" : " aktiv");
         b.setAttribute("aria-haspopup", "true");
         b.setAttribute("aria-expanded", "false");
         b.title = "Byt tavla (" + state.tavlor.length + " tavlor i projektet)";
-        b.innerHTML = '<span class="tavelval-namn">' + esc(akt.namn) + '</span><span class="tavelval-antal">' + state.tavlor.length + '</span><span class="p4-caret" aria-hidden="true"></span>';
+        b.innerHTML = '<span class="tavelval-namn">' + esc(alla ? "Välj tavla" : akt.namn) + '</span><span class="tavelval-antal">' + state.tavlor.length + '</span><span class="p4-caret" aria-hidden="true"></span>';
         b.addEventListener("click", () => tavelMeny(b));
         f.appendChild(b);
     }
     else state.tavlor.forEach(t => {
         const b = document.createElement("button");
-        b.className = "flik" + (t.id === state.aktiv ? " aktiv" : "");
+        b.className = "flik" + (t.id === state.aktiv && !alla ? " aktiv" : "");
         b.textContent = t.namn;
         b.addEventListener("click", () => bytTavla(t.id));
         f.appendChild(b);
@@ -1101,7 +1113,7 @@ function tavelMeny(knapp) {
         if (!b) return;
         stang();
         if (b.dataset.ny) nyTavlaDialog();
-        else if (b.dataset.t !== state.aktiv) bytTavla(b.dataset.t);
+        else if (b.dataset.t !== state.aktiv || (typeof allaPa === "function" && allaPa())) bytTavla(b.dataset.t);
     });
     document.addEventListener("keydown", tangent, true);
     (m.querySelector(".tm-rad.aktiv") || rader[0]).focus();

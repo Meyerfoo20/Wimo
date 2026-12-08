@@ -10,7 +10,9 @@ const VIDEOGUIDER = [
     { id: "tavlan", nr: 1, titel: "Tavlan", langd: "0:55",
       text: "Bläddra i veckorna, lägg till en post, markera klart, dra till en annan dag, filtrera och skriv upp hinder." },
     { id: "anteckningar", nr: 2, titel: "Anteckningar", langd: "0:41",
-      text: "Skriv anteckningar på en post, hitta dem under Anteckningar, sök, filtrera och maila vidare." }
+      text: "Skriv anteckningar på en post, hitta dem under Anteckningar, sök, filtrera och maila vidare." },
+    { id: "anvandare", nr: 3, titel: "Nya användare", langd: "0:37",
+      text: "Som projektadmin: dela projektkoden, godkänn ansökningar, välj roll och ändra behörigheter under Medlemmar…" }
 ];
 
 function videoguide(id) { return VIDEOGUIDER.find(g => g.id === id); }
