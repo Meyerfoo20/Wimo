@@ -3579,7 +3579,7 @@
                   "Bocka i vilka som ska vara med i projektet och välj roll. <b>Projektadmin</b> får allt i projektet och väljer själv vilka som är med. " +
                   "Under varje person står tavlorna. De följer rollen i projektet, men du kan välja något annat på en tavla: <b>Admin</b>, <b>Kan redigera</b>, <b>Kan läsa</b> eller <b>Ingen åtkomst</b> (tavlan syns inte alls)."
                 : "Du är admin för " + mina.map((t) => "<b>" + esc(t.namn) + "</b>").join(", ") + ". Välj vilka av projektets medlemmar som ska komma åt " +
-                  (mina.length === 1 ? "tavlan" : "tavlorna") + " och vad de får göra där.") + "</p>" +
+                  (mina.length === 1 ? "tavlan" : "tavlorna") + " och vad de får göra där.") + (full ? (typeof videoguideKnapp === "function" ? " " + videoguideKnapp("anvandare") : "") : "") + "</p>" +
             (godkanda.length || !full ? (lista.length ? '<ul class="p4-ks-valista p4-ks-medlista">' + lista.map(rad).join("") + "</ul>"
                 : '<p class="listtom">Inga andra medlemmar i projektet.</p>')
                 : '<p class="listtom">' + (arAdmin() ? "Användarlistan hämtas… Stäng och öppna igen om en stund." : behorighet.foretag ? "Inga andra personer i företaget ännu. Företagets administratör bjuder in under Mitt konto." : "Inga personer ännu. Ge projektkoden till dem som ska vara med.") + "</p>") +

@@ -27,7 +27,7 @@ const HJALP_SEKTIONER = [
         '<li><b>Välj eller skapa projekt.</b> Klicka på projektnamnet i toppraden → <i>Mina projekt</i> → <i>Nytt projekt</i>.</li>' +
         '<li><b>Ställ in projektet.</b> Under <i>Projektinställningar</i> väljer du namn, logotyp, ort för väderprognos, tavlor, resurser och företag (leverantörer och UE).</li>' +
         '<li><b>Lägg upp planen.</b> Börja med denna vecka och nästa från huvudtidplanen. Använd <i>Planera moment</i> <kbd>P</kbd> för produktion och <i>Snabb post</i> <kbd>N</kbd> för allt annat.</li>' +
-        '<li><b>Bjud in kollegor.</b> Admin lägger till medlemmar under <i>Mitt konto</i> → <i>Medlemmar…</i> på projektet och väljer om de ska kunna redigera eller bara läsa.</li>' +
+        '<li><b>Bjud in kollegor.</b> Admin lägger till medlemmar under <i>Mitt konto</i> → <i>Medlemmar…</i> på projektet och väljer om de ska kunna redigera eller bara läsa.' + (typeof videoguideKnapp === "function" ? " " + videoguideKnapp("anvandare") : "") + '</li>' +
         '<li><b>Kör mötesrutinerna.</b> Veckoplanering på fredagen och ett kort morgonmöte varje dag — se <a href="#hj-moten" data-hj-till="moten">Möten</a>.</li>' +
         "</ol>" },
 
@@ -169,6 +169,7 @@ const HJALP_SEKTIONER = [
 
     { id: "behorighet", ik: "ik-konto", rubrik: "Projekt, konto och behörighet", ingress: "Vem som ser och får ändra vad.",
       html:
+        (typeof videoguideKnapp === "function" ? '<p class="hj-video">' + videoguideKnapp("anvandare") + "</p>" : "") +
         '<table class="hj-tabell"><thead><tr><th>Roll</th><th>Kan</th></tr></thead><tbody>' +
         "<tr><td>Huvudadmin</td><td>Allt i alla projekt. Den enda som ser alla användare i Wimo. Bestämmer vilka som ser vilka projekt och vem som är admin.</td></tr>" +
         "<tr><td>Får skapa projekt</td><td>Ett tillägg som huvudadmin ger en användare: kan starta egna projekt och blir projektadmin i dem. Ser bara sina egna projekt och de hen bjuds in till.</td></tr>" +
