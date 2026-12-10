@@ -19,7 +19,7 @@ body.modul-forma #flikar,
 body.modul-forma .p4-tavlasida,
 body.modul-forma .p4-aside,
 body.modul-forma #dash, body.modul-forma #pstart, body.modul-forma #gantt, body.modul-forma #dagbok,
-body.modul-forma #anteckningar, body.modul-forma #tidplan, body.modul-forma #backup, body.modul-forma #hjalp,
+body.modul-forma #anteckningar, body.modul-forma #tidplan, body.modul-forma #pltidplan, body.modul-forma #backup, body.modul-forma #hjalp,
 body.modul-forma #forslag, body.modul-forma .p4-hoppa, body.modul-forma #p4Genvagar { display: none !important; }
 body.modul-forma #forma { display: block; grid-column: 1 / -1; min-width: 0; }
 /* Plans notiser (hinder, väder, ångra, molnbanner) visas aldrig i Forma */
@@ -1137,7 +1137,7 @@ body.modul-forma .fo-text { border-color: var(--border-color) !important; border
 .fo-bevakning table { margin-top: 6px; }
 .fo-ss-bil { margin-top: 14px; }
 .fo-ss-verktyg { margin-top: 16px; }
-.fo-ss-verktyg textarea { width: 100%; font-size: 18px; }
+.fo-ss-verktyg textarea { width: 100%; font-size: 18px; color: #181c19; }
 .fo-ss-knappar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .fo-ss-knappar button { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 6px; border: 1px solid rgba(255,255,255,.5); background: transparent; color: inherit; cursor: pointer; }
 .fo-ss-knappar button:first-child { background: #fff; color: #1d1d1d; }
@@ -1941,3 +1941,23 @@ body.modul-forma #forma .fo-agnr:not(.fo-avatar) { color: var(--fo-accent); }
 .fo-logga { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-height: 44px; }
 .fo-logga img { max-height: 56px; max-width: 220px; border: 1px solid var(--border-light); border-radius: 6px; padding: 4px; background: #fff; }
 .fo-logga-knappar { display: flex; align-items: center; gap: 10px; }
+
+/* ==== Plans tidplan (samma som Formas, i Plan) 20261210a ==== */
+#pltidplan { grid-column: 1 / -1; min-width: 0; }
+body.p4-kontovy #pltidplan { display: none !important; }
+.pl-tpt { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+/* ==== Projektkod och ansökningar (20261210b) ==== */
+.fo-kodblock { margin-bottom: 14px; }
+.fo-kodrad { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fo-kodrad .fo-etikett { display: block; }
+.fo-kod { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 20px; letter-spacing: .12em; }
+.fo-kodknappar { display: flex; gap: 8px; }
+.fo-ansokningar { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-light); }
+.fo-ansokningar ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.fo-ansokningar li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border-light); flex-wrap: wrap; }
+.fo-ansokningar li:last-child { border-bottom: 0; }
+.fo-ansokningar small { color: var(--text-muted); }
+.fo-ansok-knappar { display: flex; gap: 6px; }
+.fo-gamed .fo-nyrad { display: flex; gap: 8px; flex-wrap: wrap; }
+.fo-gamed .p4-kodfalt { max-width: 220px; text-transform: uppercase; letter-spacing: .08em; }
