@@ -67,7 +67,8 @@ const HJALP_SEKTIONER = [
         '<div class="hj-grid">' +
         '<div class="hj-ruta"><h4>+ Post</h4><p>Finns i varje dag. Snabbaste sättet att lägga in något just där.</p></div>' +
         '<div class="hj-ruta"><h4>Snabb post <kbd>N</kbd></h4><p>En enkel post med typ, text, dag och eventuellt klockslag.</p></div>' +
-        '<div class="hj-ruta"><h4>Planera moment <kbd>P</kbd></h4><p>Femstegsguide: <i>Vad → När → Material → Förutsättningar → Klart</i>. Skapar hela kedjan med avrop, leverans, start och färdigt.</p></div>' +
+        '<div class="hj-ruta"><h4>Planera moment <kbd>P</kbd></h4><p>Femstegsguide: <i>Vad → När → Material → Förutsättningar → Klart</i>. Skapar hela kedjan med avrop, leverans, start och färdigt.</p>' +
+        (typeof videoguideKnapp === "function" ? '<p class="hj-video">' + videoguideKnapp("planera") + "</p>" : "") + '</div>' +
         "</div>" +
         "<h4>Arbeta med korten</h4>" +
         '<table class="hj-tabell"><tbody>' +
@@ -162,6 +163,7 @@ const HJALP_SEKTIONER = [
 
     { id: "visning", ik: "ik-tv", rubrik: "Visningsläge och utskrift", ingress: "Tavlan på storskärm i bodan eller på papper.",
       html:
+        (typeof videoguideKnapp === "function" ? '<p class="hj-video">' + videoguideKnapp("visning") + "</p>" : "") +
         "<ul>" +
         "<li><b>Visningsläge</b> <kbd>V</kbd> visar bara tavlan med stora kort och text, perfekt för en TV. Tryck <i>Avsluta visning</i> eller <kbd>V</kbd> igen för att gå tillbaka.</li>" +
         "<li><b>Skriv ut</b> i menyn gör en utskriftsvänlig version av tavlan. Välj <i>Spara som PDF</i> i utskriftsrutan om du vill ha en fil.</li>" +

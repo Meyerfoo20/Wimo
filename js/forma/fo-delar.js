@@ -4,7 +4,9 @@
    ====================================================================== */
 
 // Sidans rubrik: projektet som liten rad ovanför, sidans namn stort.
-function foTopp(rubrik, hoger) {
+function foTopp(rubrik, hoger, video) {
+    // video: id för en videoguide (videoguider.js) som visas som knapp till höger
+    if (video && typeof videoguideKnapp === "function") hoger = videoguideKnapp(video) + (hoger || "");
     return '<div class="fo-sidtopp"><div class="fo-sidrub"><div class="fo-ogon">' + esc(foP ? foP.namn : "Wimo Forma") +
         (foP && foP.demo ? ' <span class="fo-demochip" title="Alla uppgifter i projektet är påhittade">Demo</span>' : "") + '</div>' +
         '<h1>' + esc(rubrik) + '</h1></div>' + (hoger ? '<div class="fo-sidknappar">' + hoger + '</div>' : "") + '</div>';

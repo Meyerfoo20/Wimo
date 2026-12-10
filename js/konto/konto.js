@@ -256,11 +256,17 @@
     // om de ändrar samma aktivitet.
     const TPN = "tidplan:", TP_INST = "_inst";
     const arTpNyckel = (key) => key.indexOf(TPN) === 0;
-    const nyckelFor = (coll, id) => coll === "delar" ? id : coll === "dagbok" ? DBN + id : coll === "tidplan" ? TPN + id : coll + "/" + id;
+    // Plans nya tidplaner (samma som Formas): en tidplan per dokument i projekt/{id}/tidplaner/{tid}.
+    // En egen samling som äldre versioner av appen aldrig läser, så de kan aldrig ta bort en tidplan.
+    // Tills molnet bekräftat att en tidplans dokument finns ligger den också kvar i bas (som den gamla tidplanen).
+    const TPL = "tpl:";
+    const arTplNyckel = (key) => key.indexOf(TPL) === 0;
+    const nyckelFor = (coll, id) => coll === "delar" ? id : coll === "dagbok" ? DBN + id : coll === "tidplan" ? TPN + id : coll === "tidplaner" ? TPL + id : coll + "/" + id;
     function delRef(pid, key) {
         const r = projRot();
         if (arDbNyckel(key)) return fb.fs.doc(fb.db, r, pid, "dagbok", key.slice(DBN.length));
         if (arTpNyckel(key)) return fb.fs.doc(fb.db, r, pid, "tidplan", key.slice(TPN.length));
+        if (arTplNyckel(key)) return fb.fs.doc(fb.db, r, pid, "tidplaner", key.slice(TPL.length));
         if (key.indexOf("/") < 0) return fb.fs.doc(fb.db, r, pid, "delar", key);
         const i = key.indexOf("/");
         return fb.fs.doc(fb.db, r, pid, "tavlor", key.slice(0, i), "poster", key.slice(i + 1));
@@ -268,6 +274,7 @@
     const delSamling = (pid, coll) => coll === "delar" ? fb.fs.collection(fb.db, projRot(), pid, "delar")
         : coll === "dagbok" ? fb.fs.collection(fb.db, projRot(), pid, "dagbok")
         : coll === "tidplan" ? fb.fs.collection(fb.db, projRot(), pid, "tidplan")
+        : coll === "tidplaner" ? fb.fs.collection(fb.db, projRot(), pid, "tidplaner")
         : fb.fs.collection(fb.db, projRot(), pid, "tavlor", coll, "poster");
     const kopiaDoc = (pid) => fb.fs.doc(fb.db, "projektkopior", pid);
     const msAv = (t) => t && typeof t.toMillis === "function" ? t.toMillis() : 0;
@@ -304,6 +311,17 @@
             });
             const b = moln.delar[p.id];
             if (b && b[TPN + TP_INST] && b[TPN + TP_INST][1] !== null) delete x.tidplan;
+        }
+        // Plans tidplaner: ett dokument var. Kopian i bas tas bort när molnet har tidplanens dokument.
+        if (Array.isArray(x.tidplaner)) {
+            const b = moln.delar[p.id] || {}, kvar = [];
+            x.tidplaner.forEach((t, j) => {
+                if (!t || typeof t !== "object" || !t.id) return;
+                const key = TPL + docNamn(t.id);
+                delar.set(key, JSON.stringify(t)); pos.set(key, j);
+                if (!(b[key] && b[key][1] !== null)) kvar.push(t);
+            });
+            if (kvar.length) x.tidplaner = kvar; else delete x.tidplaner;
         }
         delar.set("bas", JSON.stringify(x));
         // varje dagbok är en egen del, så att den aldrig försvinner och inte krockar med andra
@@ -344,6 +362,19 @@
             akt.sort((x, y) => ((x.a.ordning || 0) - (y.a.ordning || 0)) || (x.pos - y.pos));
             inst.aktiviteter = akt.map((x) => x.a);
             p.tidplan = inst;
+        }
+        // Plans tidplaner: dokumenten går före kopior i bas (samma id)
+        {
+            const dok = [];
+            for (const [key, data] of L) {
+                if (!arTplNyckel(key)) continue;
+                try { const t = JSON.parse(data); if (t && t.id) dok.push({ t, pos: pos.get(key) || 0 }); } catch (e) { }
+            }
+            if (dok.length || Array.isArray(p.tidplaner)) {
+                dok.sort((a, b) => a.pos - b.pos);
+                const ids = new Set(dok.map((x) => x.t.id));
+                p.tidplaner = dok.map((x) => x.t).concat((Array.isArray(p.tidplaner) ? p.tidplaner : []).filter((t) => t && t.id && !ids.has(t.id)));
+            }
         }
         for (const [key, data] of L) {
             const i = key.indexOf("/");
@@ -404,6 +435,7 @@
     function tillat(pid, key) {
         if (arAdmin()) return true;
         if (arTpNyckel(key)) return arProjektAdmin(pid);   // tidplanen ändras av projektadmin
+        if (arTplNyckel(key)) return !arLas(pid);           // Plans tidplaner: alla som får redigera projektet
         if (key.indexOf("/") < 0) return !arLas(pid);
         const r = tavlaRatt(pid, key.slice(0, key.indexOf("/")));
         return r === "admin" || r === "red";
@@ -742,7 +774,7 @@
             });
             tid[coll] = max;
         };
-        await Promise.all([las("delar"), las("dagbok").catch(() => { }), las("tidplan").catch(() => { })].concat(synligaTavlor(pid).map(las)));
+        await Promise.all([las("delar"), las("dagbok").catch(() => { }), las("tidplan").catch(() => { }), las("tidplaner").catch(() => { })].concat(synligaTavlor(pid).map(las)));
         return { delar, pos, tid, b };
     }
     // Ett hämtat projekt blir den lokala kopian.
@@ -1105,6 +1137,7 @@
             vill.set(pid + "|delar", [pid, "delar"]);
             vill.set(pid + "|dagbok", [pid, "dagbok"]);
             vill.set(pid + "|tidplan", [pid, "tidplan"]);
+            vill.set(pid + "|tidplaner", [pid, "tidplaner"]);
             synligaTavlor(pid).forEach((tid) => vill.set(pid + "|" + tid, [pid, tid]));
         });
         for (const [k, av] of delLyss) {
@@ -1112,7 +1145,7 @@
             av(); delLyss.delete(k);
             const [pid, coll] = k.split("|");
             // tavlan syns inte längre för mig: den tas bort från datorn
-            if (coll !== "delar" && coll !== "dagbok" && coll !== "tidplan" && projektMeta.has(pid) && moln.delar[pid]) inkFor(pid).rensa.add(coll);
+            if (coll !== "delar" && coll !== "dagbok" && coll !== "tidplan" && coll !== "tidplaner" && projektMeta.has(pid) && moln.delar[pid]) inkFor(pid).rensa.add(coll);
         }
         for (const [k, [pid, coll]] of vill) if (!delLyss.has(k)) startaDelLyss(pid, coll);
     }
@@ -2586,7 +2619,7 @@
         const x = d.data() || {};
         let data = null, trasig = false;
         try { data = await formaAvkoda(x.data); } catch (e) { data = null; trasig = !!x.data; }
-        return { id: d.id, namn: x.namn || "Projekt", medlemmar: x.medlemmar || [], admins: x.admins || [], rev: x.rev || 0, data: data, trasig: trasig,
+        return { id: d.id, namn: x.namn || "Projekt", medlemmar: x.medlemmar || [], admins: x.admins || [], rev: x.rev || 0, data: data, trasig: trasig, kod: x.kod || "",
             kopior: Array.isArray(x.kopior) ? x.kopior : [], kopiaTid: x.kopiaTid || 0, foretag: x.foretag || "", franCache: !!(d.metadata && d.metadata.fromCache) };
     };
     /* Säkerhetskopior: forma/{id}/kopior/r{rev} är en exakt kopia av projektet i den versionen (reglerna kontrollerar
@@ -2747,6 +2780,41 @@
                 t.update(formaDoc(id), { medlemmar: (x.medlemmar || []).concat(anvandare.uid), inbjudna: (x.inbjudna || []).filter((e) => e !== minEpost()) });
             });
         },
+        // ---- Projektkod (8 tecken) och ansökningar ----
+        // formakoder/{kod} = { projekt, namn }. Den som skriver in koden lägger en ansökan i forma/{id}/ansokan/{uid}.
+        // Administratören godkänner genom att bjuda in personens e-post (samma väg som en vanlig inbjudan,
+        // så platserna i företagets projekt räknas rätt) och ansökan tas bort.
+        async nyKod(id) {
+            const a = new Uint32Array(8); crypto.getRandomValues(a);
+            const kod = Array.from(a, (n) => KODTECKEN[n % KODTECKEN.length]).join("");
+            const d = await fb.fs.getDoc(formaDoc(id));
+            if (!d.exists()) throw { saknas: true };
+            const x = d.data() || {}, gammal = x.kod || "";
+            const bt = fb.fs.writeBatch(fb.db);
+            bt.update(formaDoc(id), { kod: kod });
+            bt.set(fb.fs.doc(fb.db, "formakoder", kod), { projekt: id, namn: String(x.namn || "Projekt").slice(0, 200) });
+            await bt.commit();
+            if (gammal) await fb.fs.deleteDoc(fb.fs.doc(fb.db, "formakoder", gammal)).catch(() => { });
+            return kod;
+        },
+        async slaUppKod(rad) {
+            const kod = rensaKod(rad);
+            if (kod.length !== 8) return null;
+            const d = await fb.fs.getDoc(fb.fs.doc(fb.db, "formakoder", kod));
+            return d.exists() && d.data().projekt ? { kod: kod, pid: d.data().projekt, namn: d.data().namn || "projektet" } : null;
+        },
+        async ansok(a) {
+            await fb.fs.setDoc(fb.fs.doc(fb.db, "forma", a.pid, "ansokan", anvandare.uid), { namn: String(anvandare.displayName || "").slice(0, 200),
+                epost: minEpost(), kod: a.kod, tid: fb.fs.serverTimestamp() });
+        },
+        ansokningar(id, cb) {
+            if (!formaRedo()) return () => { };
+            return fb.fs.onSnapshot(fb.fs.collection(fb.db, "forma", id, "ansokan"), (snap) => {
+                cb(snap.docs.map((d) => { const x = d.data() || {}; return { uid: d.id, namn: x.namn || "", epost: x.epost || "", tid: msAv(x.tid) }; })
+                    .sort((a, b) => a.tid - b.tid));
+            }, (e) => { console.warn("Forma ansökningar:", e); cb([]); });
+        },
+        async taBortAnsokan(id, uid) { await fb.fs.deleteDoc(fb.fs.doc(fb.db, "forma", id, "ansokan", uid)); },
         epostBekraftad: () => !!(anvandare && anvandare.emailVerified),
         async skickaBekraftelse() { await fb.auth.sendEmailVerification(anvandare); },
         // Manuell säkerhetskopia av nuvarande version (höjer rev så att alla ser den nya kopian i listan).
@@ -3135,7 +3203,15 @@
             const f = await slaUppForetagskod(kod);
             if (f) return gaMedForetagskod(f, svarId);
             const a = await slaUppKod(kod);
-            if (!a) return svar(svarId, "Koden " + kod + " finns inte. Kontrollera den med den som gav dig koden.");
+            if (!a) {
+                const fa = kod.length === 8 ? await window.p4FormaMoln.slaUppKod(kod).catch(() => null) : null;
+                if (!fa) return svar(svarId, "Koden " + kod + " finns inte. Kontrollera den med den som gav dig koden.");
+                await window.p4FormaMoln.ansok(fa);
+                svar(svarId, "Ansökan till " + fa.namn + " i Wimo Forma är skickad. När administratören har godkänt dig öppnas projektet av sig självt" +
+                    (anvandare.emailVerified ? "." : " – bekräfta först din e-post via mejlet från Wimo."), true);
+                ["ksKod", "p4VantarKod"].forEach((id) => { if ($(id)) $(id).value = ""; });
+                return;
+            }
             const m = projektMeta.get(a.pid);
             if (arAdmin() || (m && m.medlemmar.includes(anvandare.uid))) return svar(svarId, "Du är redan med i " + a.namn + ".", true);
             await fb.fs.setDoc(anvDoc(), ansokanFalt(a), { merge: true });
@@ -3737,7 +3813,8 @@
               '<div class="falt"><label for="skLank">Länk</label><input class="f" id="skLank" readonly value="' + esc(skarmUrl(tok, veckor)) + '"></div>' +
               '<p class="hjalp">Alla som har länken kan se tavlan utan att logga in. Byt länk om den har kommit på villovägar: den gamla slutar då att fungera.</p>'
             : '<p class="hjalp" style="margin-top:0">' + (kan
-                ? "Skapa en länk som visar " + esc(t.namn) + " i visningsläge på en skärm, till exempel i Yodeck. Skärmen behöver inte logga in och uppdateras av sig själv."
+                ? "Skapa en länk som visar " + esc(t.namn) + " i visningsläge på en skärm, till exempel i Yodeck. Skärmen behöver inte logga in och uppdateras av sig själv." +
+                    (typeof videoguideKnapp === "function" ? " " + videoguideKnapp("visning") : "")
                 : "Det finns ingen skärmlänk för " + esc(t.namn) + " än. Be projektadmin skapa en.") + "</p>";
         const knappar = tok
             ? [].concat(kan ? [{ txt: "Ta bort länk", fara: true, vanster: true, fn: () => kor(null, "Skärmlänken är borttagen") },

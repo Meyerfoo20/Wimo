@@ -13,7 +13,7 @@ function foVyOrg(yta) {
     if (!flikar.some(f => f[0] === foFlik.org)) foFlik.org = "personer";
     const nyText = { personer: "+ Ny kontakt", foretag: "+ Nytt företag", disc: "+ Ny disciplin", forum: "+ Nytt mötesforum", ind: "+ Ny indelning" }[foFlik.org];
     let html = foTopp("Projektmedlemmar", (foFlik.org === "personer" ? '<button class="navknapp p4-tonknapp" type="button" id="foOrgSkriv" title="Skriv ut kontaktlistan eller spara den som PDF">Skriv ut / PDF</button>' : "") +
-        (leda ? '<button class="navknapp" type="button" id="foOrgNy">' + nyText + '</button>' : ""));
+        (leda ? '<button class="navknapp" type="button" id="foOrgNy">' + nyText + '</button>' : ""), "forma-org");
     html += '<div class="fo-flikar" role="tablist">' + flikar.map(([k, t, n]) => '<button type="button" role="tab" class="fo-flik' + (foFlik.org === k ? " vald" : "") + '" aria-selected="' + (foFlik.org === k) + '" data-orgflik="' + k + '">' +
         t + ' <span>' + n + '</span></button>').join("") + '</div>';
     if (foFlik.org === "personer") {
@@ -24,6 +24,7 @@ function foVyOrg(yta) {
                 '<button type="button" class="mknapp" id="foErsatt">Ersätt projektmedlem …</button>' : "") +
             (leda && moln && l.some(x => x.aktiv !== false && x.epost && foAnslutning(p, x, molnMedl) === "kontakt")
                 ? '<button type="button" class="mknapp" id="foBjudAlla">Bjud in alla som inte anslutit</button>' : "") + "</div>";
+        if (foKodAdmin()) html += foKodHtml();
         const varn = leda ? foOrgVarningar(p) : [];
         if (varn.length) html += '<div class="notis fo-orgvarn"><b>Att se över</b><ul>' + varn.map(v => "<li>" + esc(v) + "</li>").join("") + "</ul></div>";
         const rad = (x) => {
@@ -93,6 +94,7 @@ function foVyOrg(yta) {
             : foTomt("Inga indelningar ännu", "Indelningar delar upp projektet, till exempel Byggnad (Hus A, Hus B) eller Etapp. En fråga kan märkas med flera värden.");
     }
     yta.innerHTML = html;
+    foKodKoppla(yta);
     yta.querySelectorAll("[data-orgflik]").forEach(b => b.addEventListener("click", () => { foFlik.org = b.dataset.orgflik; foRita(); }));
     const ny = document.getElementById("foOrgNy");
     if (ny) ny.addEventListener("click", () => ({ personer: () => foPersonDialog(null), foretag: () => foForetagDialog(null), disc: () => foDiscDialog(null), forum: () => foForumDialog(null), ind: () => foIndDialog(null) })[foFlik.org]());
@@ -589,7 +591,7 @@ function foVyInst(yta) {
     const post = foLista.find(x => x.id === foPid) || {};
     const moln = !!post.moln;
     const dis = leda ? "" : " disabled";
-    let html = foTopp("Projektinställningar");
+    let html = foTopp("Projektinställningar", "", "forma-org");
     html += '<div class="fo-tvakol"><div class="dashblock"><h3>Projektuppgifter</h3>' +
         '<div class="falt"><label for="foIuNamn">Projektnamn</label><input class="f" id="foIuNamn" data-uf="namn" value="' + esc(p.namn) + '"' + dis + '></div>' +
         '<div class="tva"><div class="falt"><label for="foIuNr">Projektnummer</label><input class="f" id="foIuNr" data-uf="nummer" value="' + esc(p.nummer) + '"' + dis + '></div>' +
@@ -722,6 +724,8 @@ function foVyProjekt(yta) {
         (moln ? '<label class="fo-kryss"><input type="checkbox" id="foNyttMoln"' + (farSkapa ? " checked" : " disabled") + '> Spara i molnet och dela med andra</label>' +
             (farSkapa ? "" : '<small>Du behöver behörigheten Får skapa projekt av huvudadmin för att skapa molnprojekt.</small>') : '<small>Logga in för att spara projekt i molnet.</small>') +
         '<button type="button" class="p4-btn p4-btn-primar" id="foSkapa">Skapa projekt</button></div></div>';
+    if (moln) html += '<div class="dashblock fo-gamed"><h3>Gå med i ett projekt</h3><p class="hjalp" style="margin:0 0 10px">Har du fått en projektkod (8 tecken) av projektets administratör? Skriv in den så skickas en ansökan. Projektet dyker upp här när du är godkänd.</p>' +
+        '<div class="fo-nyrad"><input class="f p4-kodfalt" id="foGaMedKod" maxlength="12" autocomplete="off" spellcheck="false" placeholder="T.ex. K7M4QXR2" aria-label="Projektkod"><button type="button" class="mknapp primar" id="foGaMed">Skicka ansökan</button></div></div>';
     html += '<div class="dashblock fo-demoblock"><h3>Prova med påhittade uppgifter</h3><p class="hjalp" style="margin:0 0 10px">Demoprojektet har discipliner, personer, möten, frågor, beslut och åtgärder så att du kan prova allt. Det är tydligt märkt Demo och sparas bara på den här datorn.</p>' +
         '<button type="button" class="mknapp" id="foSkapaDemo">Skapa demoprojekt</button></div>';
     yta.innerHTML = html;
@@ -743,6 +747,26 @@ function foVyProjekt(yta) {
         } catch (e) { console.warn(e); status("Projektet kunde inte skapas i molnet. Kontrollera nätet och att Firestore-reglerna för Forma är publicerade.", true); }
     };
     document.getElementById("foSkapa").addEventListener("click", skapa);
+    const gm = document.getElementById("foGaMed");
+    if (gm) {
+        const ga = async () => {
+            const f = document.getElementById("foGaMedKod"), kod = String(f.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+            if (kod.length !== 8) { f.focus(); return status("Projektkoden i Forma har 8 tecken.", true); }
+            gm.disabled = true;
+            try {
+                const a = await window.p4FormaMoln.slaUppKod(kod);
+                if (!a) return status("Koden " + kod + " finns inte. Kontrollera den med projektets administratör.", true);
+                if (foLista.some(x => x.id === a.pid)) return status("Du är redan med i " + a.namn + ".");
+                await window.p4FormaMoln.ansok(a);
+                f.value = "";
+                status("Ansökan till " + a.namn + " är skickad. Projektet visas här när administratören har godkänt dig" +
+                    (window.p4FormaMoln.epostBekraftad() ? "." : " och du har bekräftat din e-post."));
+            } catch (e) { console.warn(e); status("Ansökan kunde inte skickas. Kontrollera nätet och försök igen.", true); }
+            finally { gm.disabled = false; }
+        };
+        gm.addEventListener("click", ga);
+        document.getElementById("foGaMedKod").addEventListener("keydown", (e) => { if (e.key === "Enter") ga(); });
+    }
     document.getElementById("foNyttNamn").addEventListener("keydown", (e) => { if (e.key === "Enter") skapa(); });
     document.getElementById("foSkapaDemo").addEventListener("click", async () => {
         const k = foKonto(), n = foDelaNamn(k ? k.namn : "");
@@ -865,6 +889,7 @@ function foKopiorKoppla(yta, admin) {
 /* ======================= Hjälp ======================= */
 function foHjalp() {
     modal("Hjälp för Wimo Forma", "Projekteringens frågor, svar, beslut och åtgärder", '<div class="fo-hjalp">' +
+        (typeof videoguiderHtml === "function" ? '<h4>Videoguider</h4><p>Korta filmer som visar hur Forma fungerar, steg för steg.</p>' + videoguiderHtml("forma") : "") +
         '<h4>Byta mellan Plan och Forma</h4><p>Klicka på Wimo-loggan uppe till vänster och välj modul. Modulerna har var sin data och påverkar inte varandra.</p>' +
         '<h4>Ställa en fråga</h4><p>Skriv frågan i rutan överst i Aktiva frågor och tryck <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Bara texten behövs. Klistra in skärmklipp med <kbd>Ctrl</kbd>+<kbd>V</kbd>. Varje fråga får ett nummer som aldrig återanvänds.</p>' +
         '<h4>Fråga och svar</h4><p>En fråga kan riktas till flera som <b>ska svara</b> och till <b>berörda</b> som bara behöver känna till den. Flera kan svara, och frågeställaren kan ställa följdfrågor i samma fråga. Frågeställaren väljer vilket eller vilka svar som är det <b>slutliga beskedet</b> – det visas i frågelistan. Ett besked som någon lämnat muntligt kan registreras åt personen och märks då som registrerat av någon annan.</p>' +
@@ -875,6 +900,100 @@ function foHjalp() {
         '<h4>Möten</h4><p>Markera frågor för nästa möte med <b>+ Möte</b>. Under Möten finns urvalet per forum, förslag på frågor som borde tas upp och en storskärmsvy för mötesrummet.</p>' +
         '<h4>Kortkommandon</h4><ul class="detalj"><li><span class="et"><kbd>N</kbd></span><span>Ny fråga</span></li><li><span class="et"><kbd>Ctrl</kbd>+<kbd>K</kbd> eller <kbd>/</kbd></span><span>Sök i projektet</span></li>' +
         '<li><span class="et"><kbd>Esc</kbd></span><span>Stäng frågan</span></li></ul></div>', [{ txt: "Stäng", primar: true, fn: stangModal }]);
+}
+
+/* ======================= Projektkod och ansökningar =======================
+   Varje molnprojekt får en kod (8 tecken) som administratören delar. Den som skriver in koden
+   skickar en ansökan. Godkänn = kontakten läggs in (eller finns redan) och bjuds in med sin e-post,
+   precis som en vanlig inbjudan. Personen går med när hen loggar in (bekräftad e-post). */
+let foAnsok = { pid: "", lista: [], av: null, sig: "" };
+function foKodAdmin() {
+    const m = window.p4FormaMoln;
+    if (!m || !foArMolnProjekt() || !foMolnMeta) return false;
+    return foMolnMeta.admins.includes(m.uid()) || (m.arAdmin() && !foMolnMeta.foretag);
+}
+function foAnsokLyssna() {
+    if (foAnsok.pid === foPid && foAnsok.av) return;
+    if (foAnsok.av) foAnsok.av();
+    foAnsok = { pid: foPid, lista: [], av: null, sig: "" };
+    foAnsok.av = window.p4FormaMoln.ansokningar(foPid, (l) => {
+        const sig = JSON.stringify(l.map(x => x.uid + x.epost));
+        foAnsok.lista = l;
+        if (sig === foAnsok.sig) return;
+        foAnsok.sig = sig;
+        if (foVy === "org" && foFlik.org === "personer" && !document.querySelector("#overlay .modal")) foRita();
+    });
+}
+function foKodHtml() {
+    foAnsokLyssna();
+    const kod = foMolnMeta.kod || "";
+    const l = foAnsok.lista.filter(a => !foMolnMeta.medlemmar.includes(a.uid));
+    return '<div class="dashblock fo-kodblock"><div class="fo-kodrad"><div><span class="fo-etikett">Projektkod</span>' +
+        (kod ? '<b class="fo-kod">' + esc(kod) + '</b>' : '<span class="hjalp">Ingen kod ännu</span>') + '</div>' +
+        '<div class="fo-kodknappar">' + (kod ? '<button type="button" class="mknapp" id="foKodKopiera">Kopiera</button><button type="button" class="mknapp" id="foKodByt" title="Den gamla koden slutar gälla direkt">Byt kod</button>'
+            : '<button type="button" class="mknapp primar" id="foKodByt">Skapa projektkod</button>') + '</div></div>' +
+        '<p class="hjalp" style="margin:6px 0 0">Den som skriver in koden i Forma (Alla projekt → Gå med i ett projekt) eller under Mitt konto skickar en ansökan hit. Du godkänner och väljer roll.' +
+        (foMolnMeta.foretag ? " Varje godkänd person tar en av företagets Forma-platser." : "") + '</p>' +
+        (l.length ? '<div class="fo-ansokningar"><b>Ansökningar (' + l.length + ')</b><ul>' + l.map(a => '<li><span><b>' + esc(a.namn || a.epost) + '</b>' + (a.namn ? ' <small>' + esc(a.epost) + '</small>' : "") +
+            (a.tid ? ' <small>· ' + foDatumKort(new Date(a.tid).toISOString()) + '</small>' : "") + '</span><span class="fo-ansok-knappar">' +
+            '<button type="button" class="mknapp primar" data-ansokja="' + esc(a.uid) + '">Godkänn …</button><button type="button" class="mknapp" data-ansoknej="' + esc(a.uid) + '">Neka</button></span></li>').join("") + '</ul></div>' : "") + '</div>';
+}
+function foKodKoppla(yta) {
+    const kop = yta.querySelector("#foKodKopiera");
+    if (kop) kop.addEventListener("click", async () => {
+        const kod = foMolnMeta.kod, text = "Gå med i projektet " + foP.namn + " i Wimo Forma med koden " + kod + " (Alla projekt → Gå med i ett projekt). " + location.origin + location.pathname;
+        try { await navigator.clipboard.writeText(text); status("Koden och en kort instruktion är kopierade."); } catch (e) { status("Koden är " + kod + "."); }
+    });
+    const byt = yta.querySelector("#foKodByt");
+    if (byt) byt.addEventListener("click", () => {
+        const gor = async () => {
+            try { const kod = await window.p4FormaMoln.nyKod(foPid); foMolnMeta.kod = kod; status("Projektkoden är " + kod + "."); foRita(); }
+            catch (e) { console.warn(e); status("Koden kunde inte sparas. Kontrollera nätet och att Firestore-reglerna är publicerade.", true); }
+        };
+        if (!foMolnMeta.kod) return gor();
+        modal("Byt projektkod?", "", "<p>Den gamla koden " + esc(foMolnMeta.kod) + " slutar gälla direkt. Ansökningar som redan skickats ligger kvar.</p>",
+            [{ txt: "Avbryt", fn: stangModal }, { txt: "Byt kod", primar: true, fn: () => { stangModal(); gor(); } }]);
+    });
+    yta.querySelectorAll("[data-ansoknej]").forEach(b => b.addEventListener("click", () => {
+        const a = foAnsok.lista.find(x => x.uid === b.dataset.ansoknej); if (!a) return;
+        modal("Neka ansökan?", "", "<p>" + esc(a.namn || a.epost) + " får inte tillgång till projektet. Hen kan ansöka igen med koden. Byt kod om den inte ska användas mer.</p>",
+            [{ txt: "Avbryt", fn: stangModal }, { txt: "Neka", primar: true, fara: true, fn: async () => {
+                stangModal();
+                try { await window.p4FormaMoln.taBortAnsokan(foPid, a.uid); status("Ansökan är nekad."); } catch (e) { status("Ansökan kunde inte tas bort.", true); }
+            } }]);
+    }));
+    yta.querySelectorAll("[data-ansokja]").forEach(b => b.addEventListener("click", () => foGodkannDialog(foAnsok.lista.find(x => x.uid === b.dataset.ansokja))));
+}
+function foGodkannDialog(a) {
+    if (!a) return;
+    const p = foP, finns = p.personer.find(x => x.epost && x.epost === a.epost);
+    const n = foDelaNamn(a.namn || "");
+    modal("Godkänn ansökan", a.epost,
+        (finns ? '<p class="hjalp" style="margin-top:0">' + esc(foPersonNamn(p, finns.id)) + ' finns redan som kontakt och kopplas till ansökan.</p>' : "") +
+        '<div class="tva"><div class="falt"><label for="foGaFor">Förnamn</label><input class="f" id="foGaFor" value="' + esc(finns ? finns.fornamn : n.fornamn) + '"></div>' +
+        '<div class="falt"><label for="foGaEft">Efternamn</label><input class="f" id="foGaEft" value="' + esc(finns ? finns.efternamn : n.efternamn) + '"></div></div>' +
+        '<div class="tva"><div class="falt"><label for="foGaRoll">Roll</label><select class="f" id="foGaRoll">' + Object.keys(FO_ROLLER).map(k => '<option value="' + k + '"' + (k === (finns ? finns.roll : "projektor") ? " selected" : "") + '>' + FO_ROLLER[k] + '</option>').join("") + '</select></div>' +
+        '<div class="falt"><label for="foGaDisc">Disciplin</label>' + foDiscSelect("foGaDisc", finns && finns.disc ? finns.disc[0] : "", "Ingen") + '</div></div>' +
+        '<p class="hjalp" style="margin:0">Personen bjuds in med sin e-post och kommer in i projektet när hen loggar in (e-posten måste vara bekräftad).' +
+        (foMolnMeta && foMolnMeta.foretag ? " Hen tar en av företagets Forma-platser." : "") + '</p>', [
+        { txt: "Avbryt", fn: stangModal },
+        { txt: "Godkänn", primar: true, fn: async () => {
+            const v = id => document.getElementById(id).value;
+            const disc = v("foGaDisc"), id = finns ? finns.id : foId();
+            const ok = foGor("sparaPerson", Object.assign({}, finns || {}, { id, fornamn: v("foGaFor"), efternamn: v("foGaEft"), epost: a.epost, roll: v("foGaRoll"),
+                disc: disc ? [disc].concat(finns && finns.disc ? finns.disc.filter(d => d !== disc) : []) : (finns ? finns.disc : []), aktiv: true }), true);
+            if (!ok) return;
+            const utgar = Date.now() + FO_INBJUDAN_DAGAR * 864e5;
+            try { await window.p4FormaMoln.inbjud(foPid, a.epost, utgar); }
+            catch (e) {
+                foRita();
+                return status(e && e.fullt ? (e.annat ? "Personen har ingen Forma-plats i företaget. Be företagets administratör om en plats." : window.p4Foretag.fulltText(e)) : "Inbjudan kunde inte sparas. Kontrollera nätet.", true);
+            }
+            foGor("bjudIn", { id, utgar }, true);
+            try { await window.p4FormaMoln.taBortAnsokan(foPid, a.uid); } catch (e) { console.warn(e); }
+            stangModal(); foRita();
+            status(foPersonNamn(foP, id) + " är godkänd. Projektet öppnas för hen nästa gång hen är inloggad.");
+        } }]);
 }
 
 /* ======================= Inbjudan, avslut och ersättning =======================

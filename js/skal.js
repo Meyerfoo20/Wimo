@@ -62,7 +62,7 @@
         }
         catch (e) { }
         try {
-            if (tidplanOppen())
+            if (tidplanOppen() || (typeof plTidplanOppen === "function" && plTidplanOppen()))
                 stangTidplan();
         }
         catch (e) { }
@@ -145,7 +145,7 @@
                 return "dagbok";
             if (forslagOppen())
                 return "forslag";
-            if (tidplanOppen())
+            if (tidplanOppen() || (typeof plTidplanOppen === "function" && plTidplanOppen()))
                 return "tidplan";
             if (anteckningarOppen())
                 return "anteckningar";
@@ -175,6 +175,7 @@
         obs.observe($("dagbok"), { attributes: true, attributeFilter: ["class"] });
         obs.observe($("forslag"), { attributes: true, attributeFilter: ["class"] });
         obs.observe($("tidplan"), { attributes: true, attributeFilter: ["class"] });
+        if ($("pltidplan")) obs.observe($("pltidplan"), { attributes: true, attributeFilter: ["class"] });
         obs.observe($("anteckningar"), { attributes: true, attributeFilter: ["class"] });
     }
     function stangMeny() { document.body.classList.remove("p4-menyoppen"); $("p4Meny").setAttribute("aria-expanded", "false"); }

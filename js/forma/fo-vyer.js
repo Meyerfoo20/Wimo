@@ -149,7 +149,7 @@ function foVyFragor(yta) {
     let html = foTopp(rub, (vy !== "klara" && kanPam ? '<button class="navknapp p4-tonknapp' + (foValjLage ? " pa" : "") + '" type="button" id="foValjKnapp" aria-pressed="' + foValjLage + '" title="Välj flera frågor och skicka en gemensam påminnelse">' + (foValjLage ? "Avsluta val" : "Påminn flera") + '</button>' : "") +
         '<button class="navknapp p4-tonknapp" type="button" id="foAnpassaVy" title="Välj kolumner, ordning, gruppering och visning">Anpassa vy</button>' +
         '<button class="navknapp p4-tonknapp" type="button" id="foExport" title="Öppnas i Excel">Exportera</button>' +
-        '<button class="navknapp p4-tonknapp" type="button" id="foSkrivUt" title="Skriv ut eller spara som PDF">Skriv ut / PDF</button>');
+        '<button class="navknapp p4-tonknapp" type="button" id="foSkrivUt" title="Skriv ut eller spara som PDF">Skriv ut / PDF</button>', "forma-fragor");
     if (vy !== "klara" && kan) html += foNyFragaHtml();
     else if (vy !== "klara" && !kan) html += '<div class="notis">Du har läsbehörighet i projektet och kan inte registrera frågor.</div>';
     const chip = (k, txt) => '<button type="button" class="fo-snabb' + (foFilter.snabb === k ? " vald" : "") + '" data-snabb="' + k + '" aria-pressed="' + (foFilter.snabb === k) + '">' +
@@ -411,7 +411,7 @@ function foVyMoten(yta) {
         (barn(x.id).length ? '<ul>' + barn(x.id).map(y => nod(y, d + 1)).join("") + '</ul>' : "") + '</li>';
     let html = foTopp("Möten & protokoll", (valbar ? '<button class="navknapp" type="button" id="foStorskarm" title="Mötesvy för skärmdelning eller storbildsskärm">Mötesvy</button>' +
         '<button class="navknapp" type="button" id="foForumLank" title="Permanent länk till forumets frågelista, till exempel under Tekniska frågor i protokollet">Kopiera länk</button>' : "") +
-        (kanLeda ? '<button class="navknapp" type="button" id="foForumAndra">Ändra</button><button class="navknapp" type="button" id="foMotesstruktur" title="Aktivera, ordna, duplicera och spara som startmall">Mötesstruktur</button>' : ""));
+        (kanLeda ? '<button class="navknapp" type="button" id="foForumAndra">Ändra</button><button class="navknapp" type="button" id="foMotesstruktur" title="Aktivera, ordna, duplicera och spara som startmall">Mötesstruktur</button>' : ""), "forma-moten");
     // bevakning (projekteringsledarens översikt)
     const bev = allaF.map(x => ({ x, b: foBevakning(p, x, idag) })).filter(y => y.b);
     if (kanLeda && bev.length) html += '<div class="dashblock fo-bevakning"><h3>Protokollbevakning</h3><table class="lista fo-tabell"><thead><tr><th>Forum</th><th>Intervall</th><th>Senaste protokoll</th><th>Protokollansvarig</th><th>Läge</th></tr></thead><tbody>' +
@@ -621,7 +621,7 @@ function foMotesTabell(lista, fo, kan, iUrval, sar) {
 function foStorskarm(fo) {
     const p = foP;
     const ordning = f => (foOkvitterade(f).length ? 0 : 1) * 10 + ({ ofullstandig: 1, obesvarad: 2, besvarad: 3, klar: 4 })[f.lage];
-    const lista = p.fragor.filter(f => !f.makulerad && f.moten.includes(fo.id)).sort((a, b) => ordning(a) - ordning(b) || a.nr - b.nr);
+    let lista = p.fragor.filter(f => !f.makulerad && f.moten.includes(fo.id)).sort((a, b) => ordning(a) - ordning(b) || a.nr - b.nr);
     const jag = foJagId(), kan = foKanSkriva(foP, jag), leda = foKanLeda(foP, jag) || foSuper(foP, jag), datum = foMotesDag || foIdag();
     let i = 0;
     const v = document.createElement("div");
@@ -629,6 +629,8 @@ function foStorskarm(fo) {
     v.setAttribute("role", "dialog");
     v.setAttribute("aria-label", "Storskärm · " + fo.namn);
     const rita = () => {
+        // Hämta frågorna på nytt ur projektet så att sparade svar och behandlad-markeringar syns direkt.
+        lista = lista.map(x => (foP && foP.fragor.find(y => y.id === x.id)) || x);
         const f = lista[i];
         v.innerHTML = '<div class="fo-ss-topp"><img src="img/wimo-vit.png?v=1" alt="Wimo"><span>' + esc(fo.namn) + (fo.nastaMote ? " · " + foDatumKort(fo.nastaMote) : "") + '</span>' +
             '<span class="fo-ss-pos">' + (lista.length ? (i + 1) + " av " + lista.length : "Inga frågor") + '</span><button type="button" data-stang>Stäng (Esc)</button></div>' +
@@ -732,7 +734,7 @@ function foVyAtgarder(yta) {
         (stapel.k === "klar" ? a.status === "klar" : a.status !== "klar" && (stapel.k === "sen" ? a.senast && a.senast < idag : stapel.k === "inom" ? a.senast && a.senast >= idag : !a.senast));
     const filt = stapel ? iStapel : urval[foFlik.atg] || (() => false);
     const lista = p.atgarder.filter(filt).sort((a, b) => (oppen(a) ? 0 : 1) - (oppen(b) ? 0 : 1) || (a.senast || "9999").localeCompare(b.senast || "9999") || a.nr - b.nr);
-    let html = foTopp("Åtgärder", '<button class="navknapp" type="button" id="foAtgExport">Exportera</button>');
+    let html = foTopp("Åtgärder", '<button class="navknapp" type="button" id="foAtgExport">Exportera</button>', "forma-atgarder");
     if (kan || foFlik.atg === "privata") html += '<div class="fo-nyfraga fo-nyatg"><input class="f" id="foAtgText" placeholder="' + (foFlik.atg === "privata" ? "Ny privat uppgift … syns bara för dig" : "Ny åtgärd … till exempel Revidera planritning plan 2") + '" data-behall>' +
         '<div class="fo-nyrad">' + (foFlik.atg === "privata" ? "" : '<label class="fo-litefalt fo-bred"><span>Ansvarig</span>' + foPartSelect("foAtgAnsv", null, "Välj ansvarig …") + '</label>') +
         '<label class="fo-litefalt"><span>Klar senast</span><input class="f" type="date" id="foAtgSenast"></label>' +
@@ -857,7 +859,7 @@ function foVyLogg(yta) {
     const disc = p.discipliner.filter(d => d.aktiv).sort((a, b) => a.ordning - b.ordning);
     const iDisc = f => !foLoggDisc || f.fran === foLoggDisc || foMottagare(f).some(m => (m.disc === foLoggDisc) || (m.person && foPersonDisc(p, m.person).includes(foLoggDisc)));
     const l = p.fragor.filter(f => f.ilogg && !f.makulerad && iDisc(f)).sort((a, b) => a.nr - b.nr);
-    let html = foTopp("Beslutslogg", '<button class="navknapp" type="button" id="foLoggExport">Exportera</button>');
+    let html = foTopp("Beslutslogg", '<button class="navknapp" type="button" id="foLoggExport">Exportera</button>', "forma-atgarder");
     html += foBeslutFlikar(p) + '<div class="fo-filterrad"><label class="fo-litefalt"><span>Disciplin</span><select class="f" id="foLoggDisc"><option value="">Gemensam (alla)</option>' +
         disc.map(d => '<option value="' + d.id + '"' + (foLoggDisc === d.id ? " selected" : "") + '>' + esc(d.kod + " " + d.namn) + '</option>').join("") + '</select></label>' +
         '<p class="hjalp" style="margin:0">Frågor som disciplinerna valt att lyfta fram. Att en fråga ingår är inte ett formellt beslut. Alla frågor finns kvar i frågeregistret.</p></div>';

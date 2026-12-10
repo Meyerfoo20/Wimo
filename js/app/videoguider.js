@@ -3,7 +3,7 @@
    Korta filmer som visar hur Wimo Plan fungerar. Alla finns under Hjälp,
    och varje film finns också där den hör hemma (Tavlan, Anteckningar …).
    En knapp med data-videoguide="id" öppnar filmen i en spelare ovanpå sidan.
-   Filmerna ligger i mappen video/.
+   Filmerna ligger i mappen video/. Plan och Forma har var sin serie (fältet modul).
    ====================================================================== */
 
 const VIDEOGUIDER = [
@@ -12,8 +12,27 @@ const VIDEOGUIDER = [
     { id: "anteckningar", nr: 2, titel: "Anteckningar", langd: "0:41",
       text: "Skriv anteckningar på en post, hitta dem under Anteckningar, sök, filtrera och maila vidare." },
     { id: "anvandare", nr: 3, titel: "Nya användare", langd: "0:37",
-      text: "Som projektadmin: dela projektkoden, godkänn ansökningar, välj roll och ändra behörigheter under Medlemmar…" }
+      text: "Som projektadmin: dela projektkoden, godkänn ansökningar, välj roll och ändra behörigheter under Medlemmar…" },
+    { id: "visning", nr: 4, titel: "Visningsläge", langd: "0:36",
+      text: "Visa tavlan stort på tv:n i boden, välj 1, 2 eller 4 veckor och skapa en länk till en skärm utan inloggning." },
+    { id: "planera", nr: 5, titel: "Planera moment", langd: "1:56",
+      text: "Femstegsguiden från vad och när till material, ledtider och förutsättningar – och vad du ska tänka på i varje steg." },
+    // Wimo Forma
+    { id: "forma-fragor", modul: "forma", nr: 1, titel: "Frågor & svar", langd: "1:29",
+      text: "Ställ en fråga, välj vem som ska svara, registrera ett muntligt besked och klarmarkera – och vad du ska tänka på." },
+    { id: "forma-moten", modul: "forma", nr: 2, titel: "Möten & protokoll", langd: "1:21",
+      text: "Tekniska frågor per mötesforum, mötesvyn under mötet, låst sammanställning och registrering av protokoll." },
+    { id: "forma-atgarder", modul: "forma", nr: 3, titel: "Åtgärder & beslutslogg", langd: "1:19",
+      text: "Skapa åtgärder direkt från frågor, följ upp per disciplin, inkludera i beslutsloggen och fastställ beslut." },
+    { id: "forma-tidplaner", modul: "forma", nr: 4, titel: "Tidplaner", langd: "1:15",
+      text: "Skapa en tidplan, hämta aktiviteter ur aktivitetsbanken, ange ansvar och beroenden, lägg in milstolpar och fastställ." },
+    { id: "forma-org", modul: "forma", nr: 5, titel: "Projektmedlemmar & inställningar", langd: "1:07",
+      text: "Lägg till kontakter med kategori, disciplin och behörighet, ställ in svarstid och aviseringar och utse mottagare per disciplin." }
 ];
+// Antal guider per modul i serien (även de som inte är gjorda än)
+const VIDEOGUIDE_SERIE = { plan: 5, forma: 5 };
+function videoguideModul(g) { return (g && g.modul) || "plan"; }
+function videoguiderI(modul) { return VIDEOGUIDER.filter(x => videoguideModul(x) === modul); }
 
 function videoguide(id) { return VIDEOGUIDER.find(g => g.id === id); }
 function videoguideFil(g) { return "video/wimo-" + g.id + ".mp4"; }
@@ -35,8 +54,8 @@ function videoguideKort(g) {
         '<span class="vg-stor-play" aria-hidden="true"></span><span class="vg-tid">' + g.langd + "</span></span>" +
         '<span class="vg-kort-text"><small>Guide ' + g.nr + "</small><b>" + g.titel + "</b><span>" + g.text + "</span></span></button>";
 }
-function videoguiderHtml() {
-    return '<div class="vg-grid">' + VIDEOGUIDER.map(videoguideKort).join("") + "</div>";
+function videoguiderHtml(modul) {
+    return '<div class="vg-grid">' + videoguiderI(modul || "plan").map(videoguideKort).join("") + "</div>";
 }
 
 /* ---------- spelaren ---------- */
@@ -47,6 +66,7 @@ function spelaVideoguide(id) {
     const g = videoguide(id);
     if (!g) return;
     stangVideoguide();
+    const serie = videoguiderI(videoguideModul(g));
     vgForraFokus = document.activeElement;
     const el = document.createElement("div");
     el.className = "vg-overlay";
@@ -56,10 +76,10 @@ function spelaVideoguide(id) {
     el.setAttribute("aria-label", "Videoguide: " + g.titel);
     el.innerHTML =
         '<div class="vg-ruta">' +
-        '<div class="vg-topp"><div><small>Videoguide ' + g.nr + " av " + VIDEOGUIDER.length + "</small><b>" + g.titel + "</b></div>" +
+        '<div class="vg-topp"><div><small>Videoguide ' + g.nr + " av " + (VIDEOGUIDE_SERIE[videoguideModul(g)] || serie.length) + "</small><b>" + g.titel + "</b></div>" +
         '<button type="button" class="vg-stang" aria-label="Stäng videon">×</button></div>' +
         '<video class="vg-video" src="' + videoguideFil(g) + '" poster="' + videoguideBild(g) + '" controls autoplay playsinline preload="metadata"></video>' +
-        (VIDEOGUIDER.length > 1 ? '<div class="vg-fler">' + VIDEOGUIDER.filter(x => x.id !== g.id).map(x =>
+        (serie.length > 1 ? '<div class="vg-fler">' + serie.filter(x => x.id !== g.id).map(x =>
             '<button type="button" class="vg-lank" data-videoguide="' + x.id + '">Nästa: ' + x.titel + " →</button>").join("") + "</div>" : "") +
         "</div>";
     document.body.appendChild(el);

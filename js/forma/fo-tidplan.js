@@ -542,7 +542,7 @@ function foVyTidplaner(yta) {
     const lista = (p.tidplaner || []).filter(t => !t.borttagen);
     const tp = foTpAktuell(p);
     if (!tp) {
-        yta.innerHTML = foTopp("Tidplaner") + foTomt("Ingen tidplan ännu",
+        yta.innerHTML = foTopp("Tidplaner", "", "forma-tidplaner") + foTomt("Ingen tidplan ännu",
             "Upprätta projekteringstidplanen direkt i Forma. Hämta aktiviteter från aktivitetsbanken, sätt datum och fastställ när den är klar. Tidplanen i Forma är helt fristående från Wimo Plan.",
             leda ? '<button type="button" class="p4-btn p4-btn-primar" id="foTpNy">Ny tidplan</button>' : "");
         const b = document.getElementById("foTpNy"); if (b) b.addEventListener("click", foTpNyDialog);
@@ -711,7 +711,7 @@ function foVyTidplaner(yta) {
     const lagetext = tp.lage === "utkast" ? '<span class="fo-chip">Utkast</span>' : tp.revPagar ? '<span class="fo-chip fo-tp-revchip">Revidering pågår</span>' :
         '<span class="fo-chip fo-tp-faststalld">Fastställd rev ' + esc(tp.gallande.rev) + '</span>';
     let html = foTopp("Tidplaner", (leda ? '<button class="navknapp" type="button" id="foTpNy">Ny tidplan</button>' : "") +
-        '<button class="navknapp" type="button" id="foTpSkriv">PDF</button><button class="navknapp" type="button" id="foTpExport">Excel</button>');
+        '<button class="navknapp" type="button" id="foTpSkriv">PDF</button><button class="navknapp" type="button" id="foTpExport">Excel</button>', "forma-tidplaner");
     html += '<div class="fo-tp-topp"><div class="fo-tp-val">' + (lista.length > 1 ? '<select class="f" id="foTpVal" aria-label="Tidplan">' + lista.map(t => '<option value="' + t.id + '"' + (t.id === tp.id ? " selected" : "") + '>' + esc(t.namn) + '</option>').join("") + '</select>' : '<b class="fo-tp-namn">' + esc(tp.namn) + '</b>') +
         lagetext + '<span class="fo-chip">' + (tp.typ === "aktiv" ? "Aktiv tidplan" : "Klassisk tidplan") + '</span>' + (leda ? '<button type="button" class="p4d-lank" id="foTpInst">Inställningar</button>' : "") + '</div>' +
         '<div class="fo-tp-lagesknappar">' + (leda && tp.lage === "utkast" ? '<button type="button" class="p4-btn p4-btn-primar" id="foTpPubl">Fastställ</button>' : "") +
@@ -887,6 +887,8 @@ function foTpKonflikter(tp) {
 // flytta efterföljande aktiviteter så att de börjar dagen efter föregående (behåller längden)
 function foTpLosKonflikter(tp, tyst) {
     for (let varv = 0; varv < 20; varv++) {
+        // varje ändring ger en ny kopia av projektet – hämta tidplanen på nytt så att nästa varv ser flyttningen
+        tp = foTp(foP, tp.id) || tp;
         const k = foTpKonflikter(tp);
         if (!k.length) break;
         const per = {};
@@ -897,7 +899,10 @@ function foTpLosKonflikter(tp, tyst) {
             foTpGor(tp, "tpRad", { rad: r.typ === "mil" ? { id, start: ny } : { id, start: ny, slut: foTpSlutAv(tp, ny, n) } }, true);
         });
     }
-    if (!tyst) status("Efterföljande aktiviteter är flyttade i arbetsversionen.");
+    if (!tyst) {
+        if (typeof foRita === "function") foRita();
+        status("Efterföljande aktiviteter är flyttade i arbetsversionen.");
+    }
 }
 
 /* ---------- interaktion ---------- */

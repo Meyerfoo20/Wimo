@@ -366,7 +366,8 @@ function stegVad() {
         '<input class="f" id="pPlats" value="' + esc(g.plats || "") + '" placeholder="Plan 2 – Hus A"></div>' +
         '<div class="falt"><label for="pVem">Vem utför?</label><input class="f" id="pVem" value="' + esc(g.vem) + '" placeholder="Lag, lagbas eller UE"></div></div>' +
         '<label class="milstolpeval"><input type="checkbox" id="pMil"' + (g.milstolpe ? " checked" : "") + '><span class="milstolpe-ik" aria-hidden="true"></span><span><b>Milstolpe</b><small>Märks med en symbol på tavlan och i Gantt-schemat</small></span></label>' +
-        '<div id="delvarn"></div>';
+        '<div id="delvarn"></div>' +
+        (typeof videoguideKnapp === "function" ? '<p class="hj-video" style="margin:14px 0 0">' + videoguideKnapp("planera", "Se hur guiden fungerar") + "</p>" : "");
     modal("Ny produktionspost", "Guiden frågar efter hela kedjan: avrop, leverans, start och färdigt.", kropp, [
         { txt: "◂ Snabb post", vanster: true, fn: () => snabbPost(g.dag) },
         { txt: "Avbryt", fn: stangModal },
