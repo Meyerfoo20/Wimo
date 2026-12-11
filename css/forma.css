@@ -883,7 +883,7 @@ body.fo-mini .fo-ik-mini { transform: scaleX(-1); }
 .fo-signlista small { color: var(--text-muted); font-size: 12px; }
 .fo-kontroll { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .fo-kollok { font-family: Inter, system-ui, sans-serif; color: var(--produktion); font-weight: 700; }
-.fo-kollfel { font-family: Inter, system-ui, sans-serif; color: var(--fara, #b42318); font-weight: 700; }
+.fo-kollfel { font-family: Inter, system-ui, sans-serif; color: var(--leverans); font-weight: 700; }
 @media (max-width: 900px) {
     .fo-rapskapa { grid-template-columns: 1fr; }
     .fo-rapforhand { position: static; }
@@ -1961,3 +1961,27 @@ body.p4-kontovy #pltidplan { display: none !important; }
 .fo-ansok-knappar { display: flex; gap: 6px; }
 .fo-gamed .fo-nyrad { display: flex; gap: 8px; flex-wrap: wrap; }
 .fo-gamed .p4-kodfalt { max-width: 220px; text-transform: uppercase; letter-spacing: .08em; }
+
+/* Plan-tidplanen: dela moment, bemanning och fyraveckorstavlan (20261211a) */
+#pltidplan .tp-kalrad .pl-tp-paus { position: absolute; top: calc((var(--tp-rh) - var(--tp-sh)) / 2 - 1px); height: calc(var(--tp-sh) + 2px); background: var(--bg-card, #fff); pointer-events: none; z-index: 2; }
+#pltidplan .tp-kalrad .pl-tp-paus::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--text-faint, #8e968f); }
+#pltidplan .pl-tp-tvmark { position: absolute; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--fo-accent, #6b4fa8); border: 1px solid var(--bg-card); pointer-events: none; z-index: 3; }
+#pltidplan .pl-tp-tvmark.andrad { background: var(--varning-stark); }
+.pl-tp-bemrad { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.pl-tp-bemrad select { flex: 1; min-width: 0; }
+.pl-tp-antal { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px; }
+.pl-tp-antal input { width: 64px; }
+.pl-tp-delar > div { padding: 4px 0; border-bottom: 1px solid var(--border-light); font-size: 13px; }
+.pl-tp-delar > div:last-child { border-bottom: 0; }
+.pl-tp-delar + button, .pl-tp-delar + button + button { margin-top: 6px; }
+.pl-tp-tvrad { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border-light); font-size: 13px; }
+.pl-tp-tvskiljer { color: var(--varning); }
+.pl-tp-tvknappar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pl-tp-tvut { display: flex; gap: 6px; margin-top: 8px; }
+.pl-tp-tvut select { flex: 1; min-width: 0; }
+.pl-tp-restab { max-height: 60vh; overflow: auto; border: 1px solid var(--border-light); border-radius: 6px; }
+.pl-tp-restab table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.pl-tp-restab th, .pl-tp-restab td { padding: 5px 8px; border-bottom: 1px solid var(--border-light); text-align: right; }
+.pl-tp-restab th:first-child, .pl-tp-restab td:first-child { text-align: left; white-space: nowrap; }
+.pl-tp-restab thead th { position: sticky; top: 0; background: var(--bg-card); }
+.pl-tp-restab td.over { color: var(--leverans); font-weight: 600; }
