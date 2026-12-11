@@ -1311,6 +1311,7 @@ function foTpCtx() {
     s.forEach((x, i) => { nrAv[x.r.id] = i + 1; });
     return { struktur: s, nrAv, redig: true };
 }
+let foTpSistaKlick = { id: null, t: 0 };
 function foTpDra(tp, el, e, c) {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -1330,7 +1331,16 @@ function foTpDra(tp, el, e, c) {
     const slapp = () => {
         el.removeEventListener("pointermove", flytta); el.removeEventListener("pointerup", slapp); el.removeEventListener("pointercancel", slapp);
         document.body.classList.remove("tp-drar");
-        if (!dx) { el.classList.remove("drar"); foTpMark = id; foRita(); return; }
+        if (!dx) {
+            el.classList.remove("drar");
+            // dubbelklick (två klick utan drag på samma stapel) öppnar Detaljer
+            const nu = Date.now(), dubbel = foTpSistaKlick.id === id && nu - foTpSistaKlick.t < 450;
+            foTpSistaKlick = dubbel ? { id: null, t: 0 } : { id, t: nu };
+            foTpMark = id; foRita();
+            if (dubbel) { const rr = foTp(foP, tp.id); const rad = rr && rr.rader.find(x => x.id === id); if (rad) foTpRadDialog(rr, rad); }
+            return;
+        }
+        foTpSistaKlick = { id: null, t: 0 };
         // dx är kolumner i visningen (med eller utan helger). Räkna om till arbetsdagar från referensdatumet.
         const arbDx = (ref) => {
             const i0 = c.index[ref] !== undefined ? c.index[ref] : null;
