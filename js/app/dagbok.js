@@ -27,7 +27,7 @@ const DB_STATUS = [
 ];
 const DB_MAN = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
 
-let dbVy = { lage: "lista", projekt: null, id: null, filter: "alla", sok: "" };
+let dbVy = { lage: "lista", projekt: null, id: null, filter: "alla", sok: "", valj: false, valda: new Set() };
 let dbSparaTimer = null;
 
 /* ---------- vem och vilka projekt ---------- */
@@ -105,25 +105,47 @@ function ritaDagbok() {
     ritaDagbokLista(el);
 }
 
-function ritaDagbokLista(el) {
-    const projekt = dbProjekt();
-    let alla = [];
-    projekt.forEach(p => (p.dagbok || []).forEach(d => alla.push({ p, d })));
-    const filtrerade = alla
+function dbAllaDagbocker() {
+    const alla = [];
+    dbProjekt().forEach(p => (p.dagbok || []).forEach(d => alla.push({ p, d })));
+    return alla;
+}
+function dbFiltrerade() {
+    return dbAllaDagbocker()
         .filter(x => !dbVy.sok || dbSokText(x.p, x.d).indexOf(dbVy.sok.toLowerCase()) >= 0)
         .sort((a, b) => b.d.datum.localeCompare(a.d.datum) || (b.d.skapad || "").localeCompare(a.d.skapad || ""));
+}
+function ritaDagbokLista(el) {
+    const alla = dbAllaDagbocker(), filtrerade = dbFiltrerade();
     const utkast = alla.filter(x => !x.d.godkand).length;
-    const val = "";
-    // bara datumet; ett klick öppnar dagboken med allt innehåll
-    const rader = filtrerade.map(x => '<li><button type="button" class="db-rad db-rad-enkel" data-dbvisa="' + esc(x.p.id) + "|" + esc(x.d.id) + '">' +
-        esc(dbLangtDatum(x.d.datum)) + '<span class="db-pil" aria-hidden="true">›</span></button></li>').join("");
+    // ta bort val som inte längre finns
+    const finns = new Set(alla.map(x => x.p.id + "|" + x.d.id));
+    [...dbVy.valda].forEach(i => { if (!finns.has(i)) dbVy.valda.delete(i); });
+    const antalValda = dbVy.valda.size;
+    const val = alla.length ? (dbVy.valj
+        ? '<button type="button" class="mknapp" data-dbgor="valjAlla">' + (filtrerade.length && filtrerade.every(x => dbVy.valda.has(x.p.id + "|" + x.d.id)) ? "Avmarkera alla" : "Markera alla") + '</button>' +
+          '<button type="button" class="mknapp primar" data-dbgor="export"' + (antalValda ? "" : " disabled") + '>Exportera PDF' + (antalValda ? " (" + antalValda + ")" : "") + '</button>' +
+          '<button type="button" class="mknapp" data-dbgor="valj">Avbryt</button>'
+        : '<button type="button" class="mknapp" data-dbgor="valj" title="Markera dagar och exportera dem till en PDF">Exportera dagar</button>') : "";
+    // bara datumet; ett klick öppnar dagboken med allt innehåll (i välj-läget markerar klicket dagen)
+    const rader = filtrerade.map(x => {
+        const id = esc(x.p.id) + "|" + esc(x.d.id);
+        if (dbVy.valj) {
+            const vald = dbVy.valda.has(x.p.id + "|" + x.d.id);
+            return '<li><button type="button" class="db-rad db-rad-enkel db-rad-val' + (vald ? " vald" : "") + '" data-dbval="' + id + '" aria-pressed="' + vald + '">' +
+                '<span class="db-kryss" aria-hidden="true"></span><span class="db-radtxt">' + esc(dbLangtDatum(x.d.datum)) + '</span>' +
+                (x.d.godkand ? "" : '<span class="db-tagg gul">Utkast</span>') + '</button></li>';
+        }
+        return '<li><button type="button" class="db-rad db-rad-enkel" data-dbvisa="' + id + '">' +
+            esc(dbLangtDatum(x.d.datum)) + '<span class="db-pil" aria-hidden="true">›</span></button></li>';
+    }).join("");
     el.innerHTML =
         '<section class="db-sida">' +
         '<header class="db-topp"><div><h2>Dagbok' + (state && state.projekt ? ' <span class="db-projnamn">· ' + esc(state.projekt) + "</span>" : "") + "</h2><p>" + (alla.length
             ? alla.length + (alla.length === 1 ? " dagbok" : " dagböcker") + (utkast ? " · " + utkast + " inte godkända" : " · alla godkända")
             : "Byggdagbok per dag. Wimo fyller i datum, väder och dagens poster åt dig.") + "</p></div>" +
         (dbKanSkapa(state) ? '<button type="button" class="db-ny" id="dbNy" title="Ny dagbok" aria-label="Ny dagbok"><span aria-hidden="true">+</span> Ny dagbok</button>' : "") + "</header>" +
-        '<div class="db-verktyg">' + val + '<input class="f db-sok" id="dbSok" type="search" placeholder="Sök i dagböckerna" value="' + esc(dbVy.sok) + '"></div>' +
+        '<div class="db-verktyg"><input class="f db-sok" id="dbSok" type="search" placeholder="Sök i dagböckerna" value="' + esc(dbVy.sok) + '">' + val + '</div>' +
         (filtrerade.length ? '<ul class="db-lista">' + rader + "</ul>"
             : '<div class="db-tom"><b>' + (alla.length ? "Inga dagböcker matchar" : "Ingen dagbok än") + "</b><p>" +
               (alla.length ? "Ändra sökningen eller projektvalet." : (dbKanSkapa(state) ? "Tryck på + Ny dagbok och välj dagen du vill skriva för." : "Dagböckerna skapas av projektadmin.")) + "</p></div>") +
@@ -132,7 +154,7 @@ function ritaDagbokLista(el) {
 
 function dbSokText(p, d) {
     const s = d.svar || {};
-    return [p.projekt, d.datum, dbLangtDatum(d.datum), s.arbete, s.avvikelseText, s.ataText, s.ovrigt, s.ue,
+    return [p.projekt, d.datum, dbLangtDatum(d.datum), s.arbete, s.avvikelseText, s.ataText, s.ovrigt, s.ue, (s.styrka || []).map(x => x.namn).join(" "),
         (d.poster || []).map(x => x.text + " " + (x.vem || "") + " " + (x.kommentar || "")).join(" ")].join(" ").toLowerCase();
 }
 
@@ -360,7 +382,7 @@ function ritaEnDagbok(el, p, d) {
         (kan ? "" : " disabled") + ">" + esc(s[falt] || "") + "</textarea>";
     const fraga = (nr, rubrik, fragetext, inne, klar) => '<section class="db-fraga' + (klar ? " besvarad" : "") + '"><header><span class="db-nr">' + nr + "</span><div><h3>" + rubrik + "</h3><p>" +
         fragetext + "</p></div></header>" + inne + "</section>";
-    const besvarat = [!!(s.arbete || prod.some(x => x.status)), !!(s.egna || s.ue), !!s.avvikelse, !!s.ata, true];
+    const besvarat = [!!(s.arbete || prod.some(x => x.status)), !!(s.egna || s.ue || dbStyrka(s).some(x => x.namn || x.antal)), !!s.avvikelse, !!s.ata, true];
     el.innerHTML =
         '<section class="db-sida db-en">' +
         '<div class="db-tillbaka"><button type="button" class="mknapp" data-dbgor="lista">← Alla dagböcker</button>' +
@@ -384,7 +406,7 @@ function ritaEnDagbok(el, p, d) {
             ta("dbArbete", "arbete", "T.ex. Påbörjat formsättning bjälklag plan 2. Avslutat armering hus A.", 3), besvarat[0]) +
         fraga(2, "Arbetsstyrka", "Hur många var på plats, egen personal och underentreprenörer?",
             '<div class="db-tva"><label class="db-lbl">Egen personal<input class="f" data-dbfalt="egna" inputmode="numeric" maxlength="6" placeholder="Antal" value="' + esc(s.egna || "") + '"' + (kan ? "" : " disabled") + "></label>" +
-            '<label class="db-lbl">UE på plats<input class="f" data-dbfalt="ue" maxlength="300" placeholder="Firma och antal, t.ex. Golvbolaget 3" value="' + esc(s.ue || "") + '"' + (kan ? "" : " disabled") + "></label></div>", besvarat[1]) +
+            '<label class="db-lbl">UE på plats<input class="f" data-dbfalt="ue" maxlength="300" placeholder="Firma och antal, t.ex. Golvbolaget 3" value="' + esc(s.ue || "") + '"' + (kan ? "" : " disabled") + "></label></div>" + dbStyrkaHtml(p, s, kan), besvarat[1]) +
         fraga(3, "Avvikelser, störningar och hinder", "Har något stört, försenat eller hindrat arbetet idag?" +
             (ej.length ? " <b>" + ej.length + (ej.length === 1 ? " post blev" : " poster blev") + " inte utförda.</b>" : ""),
             dbJaNej("avvikelse", s.avvikelse, kan) +
@@ -451,6 +473,10 @@ document.addEventListener("input", (e) => {
         else h.d.svar[t.dataset.dbfalt] = t.value;
         dbAndrat(h, { vaderText: "väder", arbete: "arbeten", egna: "arbetsstyrka", ue: "arbetsstyrka", avvikelseText: "avvikelser", ataText: "ÄTA", ovrigt: "övrigt" }[t.dataset.dbfalt] || "text");
     }
+    else if (t.dataset.dbstyrka !== undefined) {
+        const r = dbStyrka(h.d.svar)[+t.dataset.dbstyrka];
+        if (r) { r[t.dataset.dbsf] = t.value; dbAndrat(h, "arbetsstyrka"); const sum = document.getElementById("dbStyrkaSumma"); if (sum) sum.textContent = dbStyrkaSumma(h.d.svar); }
+    }
     else if (t.dataset.dbpost && t.dataset.dbpf === "kommentar") {
         h.d.poster[+t.dataset.dbpost].kommentar = t.value;
         dbAndrat(h, "poster");
@@ -486,11 +512,16 @@ document.addEventListener("change", (e) => {
 });
 
 document.addEventListener("click", (e) => {
-    const t = e.target.closest && e.target.closest("#dagbok [data-dbvisa], #dagbok [data-dbgor], #dagbok [data-dbjn], #dagbok #dbNy");
+    const t = e.target.closest && e.target.closest("#dagbok [data-dbvisa], #dagbok [data-dbgor], #dagbok [data-dbjn], #dagbok #dbNy, #dagbok [data-dbval]");
     if (!t)
         return;
     if (t.id === "dbNy")
         return nyDagbokDialog();
+    if (t.dataset.dbval) {
+        const id = t.dataset.dbval;
+        if (dbVy.valda.has(id)) dbVy.valda.delete(id); else dbVy.valda.add(id);
+        return ritaDagbok();
+    }
     if (t.dataset.dbvisa) {
         const [pid, id] = t.dataset.dbvisa.split("|");
         return visaDagbok(pid, id);
@@ -504,6 +535,9 @@ document.addEventListener("click", (e) => {
     }
     const gor = t.dataset.dbgor;
     if (gor === "lista") { dbSparaNu(); dbVy.lage = "lista"; return ritaDagbok(); }
+    if (gor === "valj") { dbVy.valj = !dbVy.valj; if (!dbVy.valj) dbVy.valda.clear(); return ritaDagbok(); }
+    if (gor === "valjAlla") { const ids = dbFiltrerade().map(x => x.p.id + "|" + x.d.id), alla = ids.every(i => dbVy.valda.has(i)); ids.forEach(i => alla ? dbVy.valda.delete(i) : dbVy.valda.add(i)); return ritaDagbok(); }
+    if (gor === "export") return dbExportera();
     if (!h)
         return;
     if (gor === "vader") {
@@ -511,6 +545,12 @@ document.addEventListener("click", (e) => {
         return dbHamtaVader(h.p, h.d.datum).then(v => { h.d.vader = v; dbAndrat(h, "väder"); dbSparaNu(); ritaDagbok(); })
             .catch(() => { h.d.vaderFel = true; ritaDagbok(); });
     }
+    if (gor === "styrkaNy") {
+        dbStyrka(h.d.svar).push({ namn: "", antal: "" }); dbAndrat(h, "arbetsstyrka"); ritaDagbok();
+        const l = document.querySelectorAll("#dagbok [data-dbsf='namn']"); if (l.length) l[l.length - 1].focus();
+        return;
+    }
+    if (gor === "styrkaBort") { dbStyrka(h.d.svar).splice(+t.dataset.i, 1); dbAndrat(h, "arbetsstyrka"); dbSparaNu(); return ritaDagbok(); }
     if (gor === "hamta") return dbHamtaIgen(h);
     if (gor === "godkann") return dbGodkann(h);
     if (gor === "skrivut") { dbSparaNu(); return dbSkrivUt(h.p, h.d); }
@@ -583,15 +623,74 @@ function dbTillHinder(h) {
 
 /* ---------- utskrift ---------- */
 
+// Arbetsstyrka: fler discipliner med antal ({ namn, antal }).
+function dbStyrka(s) { if (!Array.isArray(s.styrka)) s.styrka = []; return s.styrka; }
+function dbStyrkaSumma(s) {
+    const n = (+String(s.egna || "").replace(/[^0-9]/g, "") || 0) + (s.styrka || []).reduce((m, x) => m + (+String(x.antal || "").replace(/[^0-9]/g, "") || 0), 0);
+    return n ? "Totalt " + n + " personer på plats (egen personal och discipliner med antal)" : "";
+}
+function dbStyrkaForslag(p) {
+    const ut = [];
+    const lagg = (n) => { n = String(n || "").trim(); if (n && !ut.some(x => x.toLowerCase() === n.toLowerCase())) ut.push(n); };
+    ["Snickare", "Betong", "Armering", "Mark", "El", "VVS", "Ventilation", "Sprinkler", "Plåtslagare", "Måleri", "Golv", "Undertak", "Ställning", "Kran", "Hiss", "Glas", "Tak", "Rivning", "Städ"].forEach(lagg);
+    ((state && state.resurser && state.resurser.kategorier) || []).forEach(k => lagg(k.namn));
+    ((p && p.foretag) || (state && state.foretag) || []).forEach(f => lagg(f.namn));
+    return ut;
+}
+function dbStyrkaHtml(p, s, kan) {
+    const rader = s.styrka || [];
+    const dis = kan ? "" : " disabled";
+    return '<div class="db-styrka">' + (rader.length ? '<div class="db-styrka-rub"><span>Disciplin eller firma</span><span>Antal</span></div>' : "") +
+        rader.map((x, i) => '<div class="db-styrka-rad"><input class="f" list="dbStyrkaLista" data-dbstyrka="' + i + '" data-dbsf="namn" maxlength="80" placeholder="T.ex. El – Elbolaget" value="' + esc(x.namn || "") + '"' + dis + ">" +
+            '<input class="f" data-dbstyrka="' + i + '" data-dbsf="antal" inputmode="numeric" maxlength="6" placeholder="Antal" value="' + esc(x.antal || "") + '"' + dis + ">" +
+            (kan ? '<button type="button" class="db-styrka-x" data-dbgor="styrkaBort" data-i="' + i + '" aria-label="Ta bort raden" title="Ta bort raden">×</button>' : "") + "</div>").join("") +
+        (kan ? '<button type="button" class="mknapp liten" data-dbgor="styrkaNy">+ Lägg till disciplin</button>' : "") +
+        '<p class="db-styrka-summa" id="dbStyrkaSumma">' + esc(dbStyrkaSumma(s)) + "</p>" +
+        '<datalist id="dbStyrkaLista">' + dbStyrkaForslag(p).map(n => '<option value="' + esc(n) + '">').join("") + "</datalist></div>";
+}
+
+const DB_UTSKRIFT_CSS = "body{font-family:Inter,system-ui,sans-serif;color:#181c19;margin:28px;font-size:12px;line-height:1.45}h1{font-size:20px;margin:0}h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #ccc;padding-bottom:3px}" +
+    "h3{font-size:12px;margin:10px 0 2px}p{margin:0 0 6px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}" +
+    "th{background:#f3f1ea}.liten{color:#56615a;font-size:11px}.ruta{border:1px solid #ddd;padding:8px;border-radius:6px;margin:6px 0}" +
+    ".dag{break-after:page;page-break-after:always}.dag:last-child{break-after:auto;page-break-after:auto}.forsatt{margin-bottom:24px}.forsatt td{font-size:12px}" +
+    "@page{margin:14mm}@media print{body{margin:0}}";
+function dbUtskriftHtml(titel, kropp) {
+    return '<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>' + esc(titel) + "</title><style>" + DB_UTSKRIFT_CSS + "</style></head><body>" + kropp +
+        "<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>";
+}
+function dbOppnaUtskrift(html) {
+    const w = window.open("", "_blank");
+    if (!w) { status("Tillåt popup-fönster för att skriva ut dagboken", true); return false; }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    return true;
+}
+// Exportera markerade dagar: alla i en PDF, en dag per sida, äldsta först.
+function dbExportera() {
+    dbSparaNu();
+    const valda = dbAllaDagbocker().filter(x => dbVy.valda.has(x.p.id + "|" + x.d.id))
+        .sort((a, b) => a.d.datum.localeCompare(b.d.datum) || (a.d.skapad || "").localeCompare(b.d.skapad || ""));
+    if (!valda.length) return status("Markera minst en dag först", true);
+    const p = valda[0].p, forst = valda[0].d.datum, sist = valda[valda.length - 1].d.datum;
+    const omfang = forst === sist ? dbLangtDatum(forst) : dbLangtDatum(forst) + " – " + dbLangtDatum(sist);
+    const forsatt = valda.length > 1 ? '<div class="forsatt"><h1>Byggdagbok · ' + esc(p.projekt) + "</h1><p class=liten>" + esc(omfang) + " · " + valda.length + " dagar · utskrivet " + dbTid(dbNu()) + "</p>" +
+        "<table><tr><th>Datum</th><th>Vecka</th><th>Status</th></tr>" + valda.map(x => "<tr><td>" + esc(dbLangtDatum(x.d.datum)) + "</td><td>" + veckonr(x.d.datum) + "</td><td>" +
+            (x.d.godkand ? "Godkänd av " + esc(x.d.godkand.av) : "Utkast") + "</td></tr>").join("") + "</table></div>" : "";
+    const kropp = forsatt + valda.map(x => '<section class="dag">' + dbDagHtml(x.p, x.d) + "</section>").join("");
+    if (dbOppnaUtskrift(dbUtskriftHtml("Dagbok " + p.projekt + " " + forst + (forst !== sist ? " – " + sist : ""), kropp))) {
+        status(valda.length + (valda.length === 1 ? " dag" : " dagar") + " öppnade för utskrift. Välj Spara som PDF.");
+        dbVy.valj = false; dbVy.valda.clear(); ritaDagbok();
+    }
+}
 function dbSkrivUt(p, d) {
+    dbOppnaUtskrift(dbUtskriftHtml("Dagbok " + p.projekt + " " + d.datum, dbDagHtml(p, d)));
+}
+function dbDagHtml(p, d) {
     const s = d.svar || {}, v = d.vader;
     const rad = (rub, txt) => txt ? "<h3>" + rub + "</h3><p>" + esc(txt).replace(/\n/g, "<br>") + "</p>" : "";
     const statusNamn = (x) => (DB_STATUS.find(y => y.id === (x.status || "")) || DB_STATUS[0]).namn;
-    const html = '<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>Dagbok ' + esc(p.projekt) + " " + d.datum + "</title><style>" +
-        "body{font-family:Inter,system-ui,sans-serif;color:#181c19;margin:28px;font-size:12px;line-height:1.45}h1{font-size:20px;margin:0}h2{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #ccc;padding-bottom:3px}" +
-        "h3{font-size:12px;margin:10px 0 2px}p{margin:0 0 6px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}" +
-        "th{background:#f3f1ea}.liten{color:#56615a;font-size:11px}.ruta{border:1px solid #ddd;padding:8px;border-radius:6px;margin:6px 0}</style></head><body>" +
-        "<h1>Byggdagbok · " + esc(p.projekt) + "</h1><p class=liten>" + esc(dbLangtDatum(d.datum)) + " · vecka " + veckonr(d.datum) + " · skapad av " + esc(d.av || "") + " " + dbTid(d.skapad) +
+    return "<h1>Byggdagbok · " + esc(p.projekt) + "</h1><p class=liten>" + esc(dbLangtDatum(d.datum)) + " · vecka " + veckonr(d.datum) + " · skapad av " + esc(d.av || "") + " " + dbTid(d.skapad) +
         " · " + (d.godkand ? "godkänd av " + esc(d.godkand.av) + " " + dbTid(d.godkand.tid) : "ej godkänd (utkast)") + "</p>" +
         "<h2>Väder</h2><p>" + (v ? v.symbol + " " + Math.round(v.temp) + "° / " + Math.round(v.tempMin) + "°, " + String((v.nederbord || 0).toFixed(1)).replace(".", ",") + " mm, vind " +
             Math.round(v.vind) + " m/s" + (v.byvind ? " (byar " + Math.round(v.byvind) + ")" : "") + (v.ort ? " · " + esc(v.ort) + " (automatiskt hämtat)" : "") : "Inte hämtat") +
@@ -600,18 +699,13 @@ function dbSkrivUt(p, d) {
             d.poster.map(x => "<tr><td>" + esc((TYPNAMN[x.typ] || "").split(" /")[0]) + "</td><td>" + esc(x.text) + (x.tavla ? " <span class=liten>(" + esc(x.tavla) + ")</span>" : "") + "</td><td>" +
                 esc(x.vem || "") + "</td><td>" + statusNamn(x) + (x.orsak ? ": " + esc(x.orsak) : "") + "</td><td>" + esc(x.kommentar || "") + "</td></tr>").join("") + "</table>" : "<p>Inga poster.</p>") +
         "<h2>1. Påbörjat, pågående och avslutat</h2><p>" + (esc(s.arbete || "").replace(/\n/g, "<br>") || "–") + "</p>" +
-        "<h2>2. Arbetsstyrka</h2><p>Egen personal: " + esc(s.egna || "–") + "<br>UE: " + esc(s.ue || "–") + "</p>" +
+        "<h2>2. Arbetsstyrka</h2><p>Egen personal: " + esc(s.egna || "–") + "<br>UE: " + esc(s.ue || "–") +
+            (s.styrka || []).filter(x => x.namn || x.antal).map(x => "<br>" + esc(x.namn || "Disciplin") + ": " + esc(x.antal || "–")).join("") +
+            (dbStyrkaSumma(s) ? "<br><span class=liten>" + esc(dbStyrkaSumma(s)) + "</span>" : "") + "</p>" +
         "<h2>3. Avvikelser, störningar och hinder</h2><p>" + (s.avvikelse === "ja" ? "Ja" + ((s.orsaker || []).length ? " – " + esc(s.orsaker.join(", ")) : "") : s.avvikelse === "nej" ? "Nej" : "–") + "</p>" + rad("Beskrivning", s.avvikelseText) +
         "<h2>4. Ändringar och tilläggsarbeten (ÄTA)</h2><p>" + (s.ata === "ja" ? "Ja" : s.ata === "nej" ? "Nej" : "–") + "</p>" + rad("Beskrivning", s.ataText) +
         "<h2>5. Övrigt</h2><p>" + (esc(s.ovrigt || "").replace(/\n/g, "<br>") || "–") + "</p>" +
-        "<h2>Historik</h2>" + (d.historik || []).map(h => "<p class=liten>" + dbTid(h.tid) + " · " + esc(h.av || "") + " · " + esc(h.txt) + "</p>").join("") +
-        "<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>";
-    const w = window.open("", "_blank");
-    if (!w)
-        return status("Tillåt popup-fönster för att skriva ut dagboken", true);
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
+        "<h2>Historik</h2>" + (d.historik || []).map(h => "<p class=liten>" + dbTid(h.tid) + " · " + esc(h.av || "") + " · " + esc(h.txt) + "</p>").join("");
 }
 
 // Dagboken hålls aktuell när projekten ändras (synk från andra enheter).

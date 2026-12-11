@@ -370,3 +370,22 @@ label.db-lbl[for] { margin-bottom: 5px; display: block; }
 .an-info dd { margin: 0; font-weight: 500; }
 .an-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; padding: 14px 16px; border-radius: var(--r-s); background: var(--bg-main); }
 @media (max-width: 640px) { .an-rad { grid-template-columns: minmax(0, 1fr) auto; } .an-typ { display: none; } }
+
+/* Arbetsstyrka: fler discipliner (20261211b) */
+.db-styrka { margin-top: 12px; display: grid; gap: 8px; justify-items: start; }
+.db-styrka-rub, .db-styrka-rad { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 110px 34px; gap: 8px; align-items: center; }
+.db-styrka-rub { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.db-styrka-x { width: 34px; height: 34px; border: 2px solid var(--border-color); border-radius: 8px; background: var(--bg-card); color: var(--text-muted); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.db-styrka-x:hover { border-color: var(--border-strong); color: var(--text-main); }
+.db-styrka-summa { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.db-styrka-summa:empty { display: none; }
+@media (max-width: 700px) { .db-styrka-rub, .db-styrka-rad { grid-template-columns: minmax(0, 1fr) 80px 34px; } }
+
+/* Exportera markerade dagar (20261211b) */
+.db-rad.db-rad-val { justify-content: flex-start; }
+.db-rad-val .db-radtxt { flex: 1; }
+.db-kryss { width: 20px; height: 20px; flex: none; border: 2px solid var(--border-strong); border-radius: 5px; background: var(--bg-card); display: grid; place-items: center; }
+.db-rad-val.vald { border-color: var(--accent-main); }
+.db-rad-val.vald .db-kryss { background: var(--accent-main); border-color: var(--accent-main); }
+.db-rad-val.vald .db-kryss::after { content: ""; width: 5px; height: 10px; border: solid var(--btn-text); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.db-verktyg .mknapp[disabled] { opacity: .5; cursor: default; }
