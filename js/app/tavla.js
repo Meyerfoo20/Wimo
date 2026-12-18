@@ -9,8 +9,9 @@ function rita() {
     if (typeof allaPa === "function") { allaKollaProjekt(); if (allaPa()) return ritaAllaTavlor(); allaAterstall(); }
     const pk = document.getElementById("pagaendeKnapp");
     if (pk) {
-        const pa = !!T().visaPagaende;
+        const pa = pagaendePa(T());
         pk.classList.toggle("aktiv", pa);
+        pk.title = pa ? "Pågående moment visas på dagarna mellan start och klart. Klicka för att dölja." : "Visa pågående moment på dagarna mellan start och klart";
         pk.textContent = pa ? "Pågående ✓" : "Pågående";
     }
     const kc = document.getElementById("kedjechip");
@@ -72,7 +73,11 @@ function rita() {
             ruta.appendChild(nr);
             sorteraDag(virtuella(iso, T()).concat(kortForDag(t, iso).filter(k => !ueDoldSomKort(t, k)), attGoraForDag(t, iso, projektForTavla(t))))
                 .forEach(k => ruta.appendChild(kortEl(k)));
-            const pag = pagaendeForDag(t, iso).concat(ueSerieForDag(t, iso));
+            // pågående moment som kort varje vardag (eller som textrad, se tavlans inställningar)
+            const pagMom = pagaendeForDag(t, iso), somKort = pagaendeSomKort(t) && !arHelg(iso);
+            if (somKort)
+                pagMom.forEach(x => ruta.appendChild(pagarKortEl(x, () => document.body.classList.contains("visning") ? dagsvy(iso) : visaKort(x.kort))));
+            const pag = (somKort ? [] : pagMom).concat(ueSerieForDag(t, iso));
             if (pag.length) {
                 const pd = document.createElement("div");
                 pd.innerHTML = pagaendeHtml(pag);
@@ -813,6 +818,21 @@ function bockaKort(k, efter) {
     if (!k.klar)
         return framtidsKontroll(k.dag, gor);
     gor();
+}
+
+function arHelg(iso) { const v = iso2d(iso).getDay(); return v === 0 || v === 6; }
+// Kort för en dag mitt i ett moment: "Pågår · dag 3 av 7". Klick öppnar startposten.
+function pagarKortEl(x, klick) {
+    const k = x.kort, el = document.createElement("div");
+    el.className = "kort t-produktion pagar" + (x.klar ? " klar" : "") + (valdKedja && k.kedja === valdKedja ? " kedja-vald" : "");
+    el.dataset.pagar = k.id;
+    el.title = "Pågår " + kortDatum(k.dag) + "–" + kortDatum(x.slut.dag) + " · klicka för att öppna momentet";
+    const vem = k.vem || "", del = kortDel(k, T());
+    el.innerHTML = '<span class="txt"><span class="kortetikett">' + (x.klar ? "Klart" : "Pågår") + (x.dagAv ? ' · dag ' + x.dagNr + ' av ' + x.dagAv : "") + '</span>' +
+        '<span class="korttitel">' + esc(momentNamn(k)) + '</span>' + (del ? '<span class="platsrad">' + esc(del) + '</span>' : "") +
+        (vem ? '<span class="meta">' + esc(vem) + '</span>' : "") + '</span>';
+    el.addEventListener("click", e => { e.stopPropagation(); klick(); });
+    return el;
 }
 
 function kortEl(k) {

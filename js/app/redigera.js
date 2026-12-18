@@ -362,7 +362,7 @@ function flyttaEnskildDialog(k) {
 
 function dagsvy(iso) {
     const t = T(), lista = dagsvyPoster(t, iso, projektForTavla(t));
-    const pag = t.visaPagaende ? pagaendeForDag(t, iso) : [];
+    const pag = pagaendeForDag(t, iso);
     const rad = k => {
         const tid = k.tid && startMinut(k) !== null ? tidText(k) : "";
         const namn = k.typ === "franvaro" && franvaroNy(k) ? franvaroTitel(state, k) : kortText(k, t, projektForTavla(t));

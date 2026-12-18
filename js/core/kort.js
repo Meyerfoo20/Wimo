@@ -186,8 +186,20 @@ function lankadRad(t, k) {
     return null;
 }
 
+// Pågående moment: dagarna mellan start- och klartposten.
+// t.visaPagaende: false = av (annars på). t.pagaendeVisning: "text" = textrad, annars ett kort varje vardag.
+function pagaendePa(t) { return !!t && t.visaPagaende !== false; }
+function pagaendeSomKort(t) { return !!t && t.pagaendeVisning !== "text"; }
+function vardagarMellan(fran, till) {
+    let n = 0;
+    for (let d = iso2d(fran), s = 0; d2iso(d) <= till && s < 2000; d.setDate(d.getDate() + 1), s++) {
+        const v = d.getDay();
+        if (v !== 0 && v !== 6) n++;
+    }
+    return n;
+}
 function pagaendeForDag(t, iso) {
-    if (!t.visaPagaende)
+    if (!pagaendePa(t))
         return [];
     const ut = [];
     t.kort.forEach(k => {
@@ -197,7 +209,8 @@ function pagaendeForDag(t, iso) {
         if (!slut || !(k.dag < iso && iso < slut.dag))
             return;
         const del = delText(k.plats);
-        ut.push({ kort: k, text: momentNamn(k) + (del ? " · " + del : ""), klar: !!slut.klar });
+        ut.push({ kort: k, slut, text: momentNamn(k) + (del ? " · " + del : ""), klar: !!slut.klar,
+            dagNr: vardagarMellan(k.dag, iso), dagAv: vardagarMellan(k.dag, slut.dag) });
     });
     return ut.sort((a, b) => a.text.localeCompare(b.text, "sv"));
 }

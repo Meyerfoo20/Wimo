@@ -667,9 +667,11 @@ document.getElementById("nyTavlaKnapp").addEventListener("click", nyTavlaDialog)
 function tavlaInstallningar(t) {
     t = t || T();
     const kropp = '<div class="falt"><label for="tmNamn">Tavlans namn</label><input class="f" id="tmNamn" value="' + esc(t.namn) + '"></div>' +
-        '<div class="falt"><label class="kryssrad"><input type="checkbox" id="tmPagaende"' + (t.visaPagaende ? " checked" : "") +
-        '> Visa pågående moment</label><p class="hjalp" style="margin:3px 0 0">Visar flerdagarsmoment kompakt på dagarna ' +
-        'mellan start och klart. Påverkar inga siffror.</p></div>' +
+        '<div class="falt"><label class="kryssrad"><input type="checkbox" id="tmPagaende"' + (pagaendePa(t) ? " checked" : "") +
+        '> Visa pågående moment</label><p class="hjalp" style="margin:3px 0 0">Visar flerdagarsmoment på dagarna ' +
+        'mellan start och klart. Påverkar inga siffror.</p>' +
+        '<div class="lage" id="tmPagVis" style="margin-top:6px"><button type="button" data-v="kort"' + (pagaendeSomKort(t) ? ' class="vald"' : "") + '>Kort varje dag</button>' +
+        '<button type="button" data-v="text"' + (pagaendeSomKort(t) ? "" : ' class="vald"') + '>Textrad (kompakt)</button></div></div>' +
         '<p class="hjalp">Logotyp, väderort och vädervarningar är gemensamma för projektet och ligger under Projektinställningar.</p>' +
         '<p class="hjalp" style="margin-top:14px">' + t.kort.length + ' poster · ' + t.aterkom.length + ' återkommande · ' +
         t.hinder.length + ' hinder · ' + t.historik.length + ' händelser.</p>';
@@ -698,11 +700,15 @@ function tavlaInstallningar(t) {
         { txt: "Spara", primar: true, fn: () => {
                 t.namn = document.getElementById("tmNamn").value.trim() || t.namn;
                 t.visaPagaende = document.getElementById("tmPagaende").checked;
+                const pv = document.querySelector("#tmPagVis button.vald");
+                if (pv) t.pagaendeVisning = pv.dataset.v;
                 stangModal();
                 spara();
                 rita();
             } }
     ]);
+    document.querySelectorAll("#tmPagVis button").forEach(b => b.addEventListener("click", () =>
+        document.querySelectorAll("#tmPagVis button").forEach(x => x.classList.toggle("vald", x === b))));
 }
 
 function koppplaLogga() {
@@ -772,7 +778,7 @@ document.getElementById("kedjechip").addEventListener("click", () => { valdKedja
 
 document.getElementById("pagaendeKnapp").addEventListener("click", () => {
     const t = T();
-    t.visaPagaende = !t.visaPagaende;
+    t.visaPagaende = !pagaendePa(t);
     spara();
     rita();
 });

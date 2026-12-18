@@ -112,7 +112,15 @@ function ritaAllaTavlor() {
             });
             const pag = [];
             synliga.forEach(t => medTavla(t, () => {
-                pagaendeForDag(t, iso).concat(ueSerieForDag(t, iso)).forEach(x => pag.push({ x, t }));
+                const pm = pagaendeForDag(t, iso), somKort = pagaendeSomKort(t) && !arHelg(iso);
+                if (somKort) pm.forEach(x => {
+                    const el = pagarKortEl(x, () => allaOppna(t, x.kort));
+                    el.classList.add("alla-kort");
+                    const tagg = document.createElement("span"); tagg.className = "alla-tagg"; tagg.textContent = t.namn;
+                    el.querySelector(".txt").appendChild(tagg);
+                    ruta.appendChild(el);
+                });
+                (somKort ? [] : pm).concat(ueSerieForDag(t, iso)).forEach(x => pag.push({ x, t }));
             }));
             if (pag.length) {
                 const pd = document.createElement("div");

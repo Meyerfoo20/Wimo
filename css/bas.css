@@ -1100,3 +1100,8 @@ body.visning.v1 .helgvader {
   margin-top: 0;
   border-radius: 999px;
 }
+
+/* Pågående moment som kort varje dag (20261217a) */
+.kort.pagar { cursor: pointer; border-style: dashed; background: transparent; }
+.kort.pagar .korttitel { font-weight: 500; }
+.kort.pagar.klar { opacity: .7; }
